@@ -1,0 +1,551 @@
+package com.devicefit.app
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.devicefit.app.ui.theme.Canvas
+import com.devicefit.app.ui.theme.Ink
+import com.devicefit.app.ui.theme.Line
+import com.devicefit.app.ui.theme.Muted
+import com.devicefit.app.ui.theme.Teal
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+@Composable
+fun DeviceFitApp(viewModel: DeviceFitViewModel = viewModel()) {
+    val state = viewModel.state
+    Surface(modifier = Modifier.fillMaxSize(), color = Canvas) {
+        val profile = state.profile
+        val benchmark = state.benchmark
+        val recommendation = state.recommendation
+        when {
+            state.phase == Phase.ERROR -> ErrorScreen(
+                message = state.error ?: "未知错误",
+                onRetry = viewModel::runCheck
+            )
+            state.phase == Phase.DONE && profile != null && benchmark != null && recommendation != null ->
+                ResultScreen(
+                    profile = profile,
+                    benchmark = benchmark,
+                    recommendation = recommendation,
+                    onRerun = viewModel::runCheck
+                )
+            else -> LoadingScreen(state)
+        }
+    }
+}
+
+@Composable
+private fun LoadingScreen(state: UiState) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(32.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        LogoBox(56.dp)
+        Spacer(Modifier.height(18.dp))
+        Text("DeviceFit", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Ink)
+        Text("端侧大模型设备体检", fontSize = 13.sp, color = Muted)
+        Spacer(Modifier.height(30.dp))
+        CircularProgressIndicator(color = Teal, strokeWidth = 3.dp)
+        Spacer(Modifier.height(18.dp))
+        Text(
+            text = if (state.phase == Phase.BENCHMARKING) {
+                "正在运行多线程浮点基准…"
+            } else {
+                "正在读取硬件信息…"
+            },
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Medium,
+            color = Ink
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = "约 1–3 秒；基准测试会短暂占满 CPU",
+            fontSize = 11.5.sp,
+            color = Muted,
+            textAlign = TextAlign.Center
+        )
+        val profile = state.profile
+        if (profile != null) {
+            Spacer(Modifier.height(18.dp))
+            Text(
+                text = "已识别 ${profile.manufacturer} ${profile.model}",
+                fontSize = 11.5.sp,
+                color = Muted,
+                textAlign = TextAlign.Center
+            )
+        }
+    }
+}
+
+@Composable
+private fun ErrorScreen(message: String, onRetry: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(28.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        LogoBox(52.dp)
+        Spacer(Modifier.height(18.dp))
+        Text("体检没有完成", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Ink)
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = message,
+            fontSize = 12.5.sp,
+            color = Muted,
+            textAlign = TextAlign.Center
+        )
+        Spacer(Modifier.height(24.dp))
+        Button(
+            onClick = onRetry,
+            shape = RoundedCornerShape(12.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Teal)
+        ) {
+            Text("再试一次", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+private fun ResultScreen(
+    profile: DeviceProfile,
+    benchmark: CpuBenchmarkResult,
+    recommendation: Recommendation,
+    onRerun: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp)
+            .padding(top = 18.dp, bottom = 32.dp)
+    ) {
+        Header(profile)
+        Spacer(Modifier.height(16.dp))
+        VerdictCard(recommendation)
+
+        SectionTitle("体检结果")
+        Panel {
+            MetricRow(
+                label = "内存",
+                value = "${Format.bytes(profile.totalRamBytes)} 总 / " +
+                    "${Format.bytes(profile.availableRamBytes)} 可用",
+                detail = if (profile.isLowRamDevice) {
+                    "系统标记为低内存设备（low-RAM）"
+                } else {
+                    "系统未标记为低内存设备"
+                }
+            )
+            MetricRow(
+                label = "处理器",
+                value = "${profile.cpuCores} 核可用 · 最高 ${Format.mhz(profile.cpuMaxFreqMhz)}",
+                detail = "${profile.cpuClusterLabel}｜${profile.cpuPhysicalCores} 个物理核"
+            )
+            MetricRow(
+                label = "GPU",
+                value = profile.gpu.renderer,
+                detail = "${vulkanLabel(profile.gpu)}｜GLES ${profile.gpu.glesVersion}"
+            )
+            MetricRow(
+                label = "存储",
+                value = "${Format.bytes(profile.storageAvailableBytes)} 可用 / " +
+                    "${Format.bytes(profile.storageTotalBytes)} 总",
+                detail = "应用数据分区（/data）"
+            )
+            MetricRow(
+                label = "系统",
+                value = "Android ${profile.androidRelease} · API ${profile.sdkInt}",
+                detail = profile.abis.joinToString(" / ") +
+                    "｜" + if (profile.is64Bit) "64 位" else "仅 32 位"
+            )
+            MetricRow(
+                label = "芯片",
+                value = profile.soc,
+                detail = "${profile.hardware} / ${profile.board}",
+                last = true
+            )
+        }
+
+        SectionTitle("CPU 算力")
+        Panel {
+            Row(verticalAlignment = Alignment.Bottom) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = Format.decimal(benchmark.gflops),
+                        fontSize = 32.sp,
+                        lineHeight = 34.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Teal
+                    )
+                    Text(
+                        text = "GFLOPS · 多线程浮点",
+                        fontSize = 11.sp,
+                        color = Muted
+                    )
+                }
+                Surface(
+                    color = Color(0xFFE6F7F4),
+                    shape = RoundedCornerShape(50)
+                ) {
+                    Text(
+                        text = "${benchmark.tier.label}档",
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Teal
+                    )
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            LinearProgressIndicator(
+                progress = (benchmark.gflops / 10.0).coerceIn(0.0, 1.0).toFloat(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(6.dp)
+                    .clip(RoundedCornerShape(3.dp)),
+                color = Teal,
+                trackColor = Line
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = "${benchmark.threads} 线程 · 每线程 " +
+                    "${benchmark.iterationsPerThread / 1_000_000}M 次迭代 · " +
+                    "${benchmark.elapsedMs} ms",
+                fontSize = 11.5.sp,
+                color = Muted
+            )
+            Text(
+                text = "单线程 ${Format.decimal(benchmark.singleGflops)} GFLOPS · " +
+                    "并行扩展 ${Format.decimal(benchmark.scaling, 1)}×｜${benchmark.tier.hint}",
+                fontSize = 11.5.sp,
+                color = Muted
+            )
+            Text(
+                text = "进度条参考刻度 0–10 GFLOPS，仅用于横向比较",
+                fontSize = 10.5.sp,
+                color = Muted.copy(alpha = 0.8f)
+            )
+        }
+
+        SectionTitle("建议配置")
+        recommendation.items.forEach { item ->
+            RecommendationCard(item)
+            Spacer(Modifier.height(10.dp))
+        }
+
+        if (recommendation.bottlenecks.isNotEmpty()) {
+            SectionTitle("风险与瓶颈")
+            Panel {
+                Column {
+                    recommendation.bottlenecks.forEachIndexed { index, text ->
+                        Row(Modifier.padding(vertical = 4.dp)) {
+                            Text(
+                                text = "•",
+                                modifier = Modifier.width(14.dp),
+                                fontSize = 12.sp,
+                                color = Color(0xFFB45309),
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = text,
+                                modifier = Modifier.weight(1f),
+                                fontSize = 12.sp,
+                                lineHeight = 18.sp,
+                                color = Color(0xFF374151)
+                            )
+                        }
+                        if (index != recommendation.bottlenecks.lastIndex) {
+                            Spacer(Modifier.height(4.dp))
+                        }
+                    }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(22.dp))
+        Text("说明", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Muted)
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = "报告基于当前系统快照与约 1 秒的多线程浮点基准；实际 token/s 受内存带宽、发热降频与推理引擎实现影响。本版本不下载模型、不调用推理引擎。",
+            fontSize = 11.sp,
+            lineHeight = 16.sp,
+            color = Muted
+        )
+        Spacer(Modifier.height(16.dp))
+        Button(
+            onClick = onRerun,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp),
+            shape = RoundedCornerShape(12.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Teal)
+        ) {
+            Text("重新体检", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        }
+        Spacer(Modifier.height(10.dp))
+        Text(
+            text = "DeviceFit v0.1 · minSdk 24 · 无危险权限",
+            modifier = Modifier.fillMaxWidth(),
+            fontSize = 10.5.sp,
+            color = Muted,
+            textAlign = TextAlign.Center
+        )
+    }
+}
+
+@Composable
+private fun Header(profile: DeviceProfile) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        LogoBox(38.dp)
+        Spacer(Modifier.width(10.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text("DeviceFit", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
+            Text("端侧大模型设备体检", fontSize = 11.sp, color = Muted)
+        }
+        Text("v0.1", fontSize = 11.sp, color = Muted)
+    }
+    Spacer(Modifier.height(14.dp))
+    Text(
+        text = "${profile.manufacturer} ${profile.model}",
+        fontSize = 15.sp,
+        fontWeight = FontWeight.SemiBold,
+        color = Ink
+    )
+    Text(
+        text = "报告时间 ${formatTime(profile.checkedAt)} · " +
+            "Android ${profile.androidRelease} (API ${profile.sdkInt})",
+        fontSize = 11.5.sp,
+        color = Muted
+    )
+}
+
+@Composable
+private fun VerdictCard(recommendation: Recommendation) {
+    val fg = when (recommendation.verdict) {
+        Verdict.RUNNABLE -> Color(0xFF0F766E)
+        Verdict.MARGINAL -> Color(0xFFB45309)
+        Verdict.NOT_RECOMMENDED -> Color(0xFFB91C1C)
+    }
+    val bg = when (recommendation.verdict) {
+        Verdict.RUNNABLE -> Color(0xFFE6F7F4)
+        Verdict.MARGINAL -> Color(0xFFFFF4DF)
+        Verdict.NOT_RECOMMENDED -> Color(0xFFFDECEC)
+    }
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = bg,
+        shape = RoundedCornerShape(20.dp)
+    ) {
+        Column(modifier = Modifier.padding(20.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Surface(color = fg, shape = RoundedCornerShape(50)) {
+                    Text(
+                        text = recommendation.verdict.label,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
+                    )
+                }
+                Spacer(Modifier.weight(1f))
+                Text("体检结论", fontSize = 11.sp, color = fg.copy(alpha = 0.7f))
+            }
+            Spacer(Modifier.height(14.dp))
+            Text(
+                text = recommendation.headline,
+                fontSize = 22.sp,
+                lineHeight = 28.sp,
+                fontWeight = FontWeight.Bold,
+                color = fg
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = recommendation.summary,
+                fontSize = 13.sp,
+                lineHeight = 19.sp,
+                color = fg.copy(alpha = 0.86f)
+            )
+            Spacer(Modifier.height(14.dp))
+            Text(
+                text = recommendation.items.joinToString(" · ") { it.value },
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = fg
+            )
+        }
+    }
+}
+
+@Composable
+private fun RecommendationCard(item: RecommendationItem) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = Color.White,
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(1.dp, Line)
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = item.title,
+                    modifier = Modifier.weight(1f),
+                    fontSize = 11.5.sp,
+                    color = Muted
+                )
+                Text(
+                    text = item.value,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Teal
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = item.reason,
+                fontSize = 12.sp,
+                lineHeight = 18.sp,
+                color = Color(0xFF4B5563)
+            )
+        }
+    }
+}
+
+@Composable
+private fun Panel(content: @Composable () -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = Color.White,
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(1.dp, Line)
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
+            content()
+        }
+    }
+}
+
+@Composable
+private fun MetricRow(
+    label: String,
+    value: String,
+    detail: String? = null,
+    last: Boolean = false
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 9.dp),
+        verticalAlignment = Alignment.Top
+    ) {
+        Text(
+            text = label,
+            modifier = Modifier
+                .width(58.dp)
+                .padding(top = 2.dp),
+            fontSize = 11.5.sp,
+            color = Muted
+        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = value,
+                fontSize = 13.5.sp,
+                lineHeight = 19.sp,
+                fontWeight = FontWeight.Medium,
+                color = Ink
+            )
+            if (detail != null) {
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = detail,
+                    fontSize = 11.5.sp,
+                    lineHeight = 16.sp,
+                    color = Muted
+                )
+            }
+        }
+    }
+    if (!last) {
+        HorizontalDivider(color = Line, thickness = 1.dp)
+    }
+}
+
+@Composable
+private fun SectionTitle(text: String) {
+    Text(
+        text = text,
+        modifier = Modifier.padding(top = 22.dp, bottom = 10.dp),
+        fontSize = 11.sp,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = 0.8.sp,
+        color = Muted
+    )
+}
+
+@Composable
+private fun LogoBox(size: Dp) {
+    Box(
+        modifier = Modifier
+            .size(size)
+            .clip(RoundedCornerShape(size * 0.3f))
+            .background(Teal),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = "DF",
+            fontSize = (size.value * 0.36f).sp,
+            fontWeight = FontWeight.Black,
+            color = Color.White
+        )
+    }
+}
+
+private fun vulkanLabel(gpu: GpuInfo): String = when {
+    !gpu.vulkanSupported -> "Vulkan 不支持"
+    gpu.vulkanVersion == null -> "Vulkan 支持"
+    gpu.vulkanLevel != null -> "Vulkan ${gpu.vulkanVersion}（level ${gpu.vulkanLevel}）"
+    else -> "Vulkan ${gpu.vulkanVersion}"
+}
+
+private fun formatTime(millis: Long): String =
+    SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date(millis))
