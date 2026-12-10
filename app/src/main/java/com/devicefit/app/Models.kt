@@ -85,14 +85,40 @@ data class Recommendation(
     val bottlenecks: List<String>
 )
 
+data class GgufModelInfo(
+    val fileName: String,
+    val fileSizeBytes: Long,
+    val architecture: String,
+    val modelName: String?,
+    val quantLabel: String,
+    val parameterCount: Long,
+    val weightBytes: Long,
+    val blockCount: Int,
+    val embeddingLength: Int,
+    val headCount: Int,
+    val headCountKv: Int,
+    val trainedContext: Int,
+    val contextFromFile: Boolean,
+    val hasTensorStats: Boolean
+) {
+    val headDim: Int
+        get() = if (headCount > 0) embeddingLength / headCount else 0
+
+    /** 每 token 的 KV cache 字节数：K 与 V 各一份，均为 blockCount × headCountKv × headDim 个元素。 */
+    fun kvBytesPerToken(bytesPerElem: Double = 2.0): Long {
+        if (blockCount <= 0 || headDim <= 0) return 0L
+        return (2.0 * blockCount * headCountKv * headDim * bytesPerElem).toLong()
+    }
+}
+
 object Format {
     fun bytes(bytes: Long): String {
         if (bytes <= 0L) return "未知"
         val gib = bytes / 1073741824.0
-        return if (gib >= 1.0) {
-            String.format(Locale.US, "%.1f GB", gib)
-        } else {
-            String.format(Locale.US, "%.0f MB", bytes / 1048576.0)
+        return when {
+            gib >= 1.0 -> String.format(Locale.US, "%.1f GB", gib)
+            bytes >= 1048576L -> String.format(Locale.US, "%.0f MB", bytes / 1048576.0)
+            else -> String.format(Locale.US, "%.0f KB", bytes / 1024.0)
         }
     }
 
@@ -105,4 +131,13 @@ object Format {
 
     fun decimal(value: Double, digits: Int = 2): String =
         String.format(Locale.US, "%.${digits}f", value)
+
+    /** 参数量按 B（十亿）显示，小于 1B 时保留两位小数。 */
+    fun params(count: Long): String {
+        if (count <= 0L) return "未知"
+        return String.format(Locale.US, "%.2fB", count / 1_000_000_000.0)
+    }
+
+    fun mb(bytes: Long): String =
+        String.format(Locale.US, "%.0f MB", bytes / 1048576.0)
 }

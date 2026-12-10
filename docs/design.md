@@ -1,4 +1,4 @@
-# DeviceFit 设计说明（v0.1）
+# DeviceFit 设计说明（v0.2）
 
 ## 1. 目标与非目标
 
@@ -12,7 +12,7 @@
 
 ### 非目标
 
-- 不下载模型，不接入推理引擎，不做真实 token/s 跑分。
+- 不下载模型，不接入推理引擎，不做真实 token/s 跑分（v0.2 仅解析用户本地已有的 GGUF 文件头）。
 - 不做机型白名单或云端数据库。
 - 不承诺「一定能跑」，只给出启动配置与风险提示。
 
@@ -157,7 +157,60 @@ floor = 可用核数 >= 2 ? 2 : 1
 
 没有命中项时输出「未发现硬性短板」，并建议实测首 token 延迟与多轮对话内存曲线。
 
-## 5. 界面信息架构
+## 5. GGUF 模型文件解析（v0.2）
+
+### 5.1 读取范围
+
+用户通过系统文件选择器（`ACTION_OPEN_DOCUMENT`，不申请存储权限）选一个 `.gguf` 文件后，应用只读文件头与张量目录，**不读权重数据**：
+
+```
+magic(u32 "GGUF") + version(u32) + tensor_count(u64) + kv_count(u64)
++ { key, value_type, value } × kv_count
++ { name, n_dims, dims[], ggml_type, offset } × tensor_count
++ 对齐填充 + 张量数据
+```
+
+- 支持 GGUF v2 / v3，其他版本直接报错；
+- 元数据里 `ARRAY` 类型（如 15 万条词表 `tokenizer.ggml.tokens`）只按「元素类型 + 数量」逐项 `skip`，不载入内存，避免低端机 OOM；
+- 字符串长度、元素数量都设了上限校验，文件损坏时抛 `IOException` 而不是崩溃。
+
+### 5.2 提取字段
+
+| 字段 | 来源 | 缺失时 |
+| --- | --- | --- |
+| 架构 | `general.architecture` | `unknown` |
+| 模型名 | `general.name` | 回退文件名 |
+| 量化类型 | `general.file_type` | 按张量字节占比最大的 `ggml_type` 推断 |
+| 层数 | `{arch}.block_count` | 0 |
+| 嵌入维度 | `{arch}.embedding_length` | 0 |
+| 注意力头数 | `{arch}.attention.head_count` | 0 |
+| KV 头数 | `{arch}.attention.head_count_kv` | 回退 `head_count` |
+| 原生上下文 | `{arch}.context_length` | 2048，并在界面标注「文件未声明」 |
+
+参数量 = 各张量 `dims` 连乘之和；权重体积 = 按 GGML 类型的块布局换算（如 Q4_K 为 256 元素 / 144 字节），未知类型按 FP16 估算并标记「权重为近似值」。
+
+### 5.3 KV cache 与上下文上限
+
+```
+head_dim      = embedding_length / head_count
+kvPerToken    = 2 × block_count × head_count_kv × head_dim × 2 Byte   // K 与 V 各一份，FP16
+kvBudget      = availableRam × 0.6 − weightBytes − 300 MB
+maxContext    = floor(kvBudget / kvPerToken / 256) × 256，再以 context_length 封顶
+```
+
+- 0.6 是给系统缓存、临时缓冲留出的余量；300 MB 是推理运行时与分词器的经验开销，两者都是估算值，界面文案会说明；
+- `maxContext < 512` 视为放不下，结论直接降级；
+- 文件缺少层数 / 头数 / 维度时，KV 无法计算，界面显示「无法估算」并退回 2048 上下文。
+
+### 5.4 结论规则（有模型时）
+
+- **不建议跑**：权重 > 当前可用内存，或仅 32 位 ABI；
+- **勉强可跑**：`maxContext < 512`，或装入后剩余内存 < 权重的 20%，或剩余 < 512 MB；
+- **可以跑**：其余情况。
+
+模型规模、量化档两项直接展示文件实测值，不再走 4.2 / 4.3 的档位推断；线程规则沿用 4.4。
+
+## 6. 界面信息架构
 
 结果页从上到下：
 
@@ -166,27 +219,26 @@ floor = 可用核数 >= 2 ? 2 : 1
 3. 体检结果：内存、处理器、GPU、存储、系统、芯片；
 4. CPU 算力：GFLOPS、档位、进度条、线程/迭代/耗时、单线程与扩展比；
 5. 建议配置：四张卡，每张包含「项目 + 值 + 依据」；
-6. 风险与瓶颈：项目符号列表；
-7. 说明、重新体检按钮、版本信息。
+6. 模型文件（可选）：未选择时是说明 + 「选择 GGUF 模型」按钮；选择后展示模型名、参数量、量化、层数/头数/原生上下文，以及 KV cache 每 1K token 开销与最大上下文；
+7. 风险与瓶颈：项目符号列表；
+8. 说明、重新体检按钮、版本信息。
 
 采用浅色主题、白卡片、细边框和单一青绿色强调色，减少旧设备上的渲染负担，也便于截图传播。
 
-## 6. 兼容性与权限
+## 7. 兼容性与权限
 
 - `minSdk 24`：EGL14、`Build.SUPPORTED_ABIS`、`StatFs.totalBytes` 等 API 均可用；`Build.SOC_MODEL` 等 API 31 字段做了版本判断。
 - 无危险权限：内存、CPU、GPU、存储、Build 信息均不需要用户授权；安装包中仅保留 AndroidX 自动加入的签名级动态广播权限。
 - 单 Activity：屏幕旋转通过 `configChanges` 避免重建，体检状态保存在 `ViewModel`。
 - 屏幕方向固定竖屏，保证截图一致。
 
-## 7. 验证方法
+## 8. 验证方法
 
 - `gradlew.bat assembleDebug` 编译通过，生成 debug APK。
 - 若连接真机：`adb install -r` 安装，启动后等待体检完成，截图确认页面完整、无崩溃。
 - 无真机时：记录阻塞步骤（未识别设备 / 驱动 / 授权），保留编译产物与安装命令。
 
-## 8. 后续路线
+## 9. 后续路线
 
-1. **GGUF 头解析**：读取 magic、版本、张量数量、元数据（参数量、量化类型、层数、KV 头数、head_dim），用真实模型替代近似档位。
-2. **KV cache 估算**：按 `2 × layers × kv_heads × head_dim × context × bytes` 精确估算，结合可用内存反推最大上下文。
-3. **真机跑分**：集成 MNN / llama.cpp 最小推理 demo，测首 token 延迟与 token/s，把实测结果回填建议引擎，形成机型数据库。
-4. **增强**：持续内存曲线、发热降频检测、报告图片导出、模型推荐与下载引导（后续版本再考虑）。
+1. **真机跑分**：集成 llama.cpp / MNN 最小推理 demo，测首 token 延迟与 token/s，把实测结果回填建议引擎，形成机型数据库（需 NDK、CMake 与真实模型文件）。
+2. **增强**：持续内存曲线、发热降频检测、报告图片导出、模型推荐与下载引导（后续版本再考虑）。

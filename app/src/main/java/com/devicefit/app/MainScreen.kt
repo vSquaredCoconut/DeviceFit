@@ -1,5 +1,7 @@
 package com.devicefit.app
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -47,6 +49,11 @@ import java.util.Locale
 @Composable
 fun DeviceFitApp(viewModel: DeviceFitViewModel = viewModel()) {
     val state = viewModel.state
+    val modelPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) viewModel.loadModel(uri)
+    }
     Surface(modifier = Modifier.fillMaxSize(), color = Canvas) {
         val profile = state.profile
         val benchmark = state.benchmark
@@ -61,7 +68,10 @@ fun DeviceFitApp(viewModel: DeviceFitViewModel = viewModel()) {
                     profile = profile,
                     benchmark = benchmark,
                     recommendation = recommendation,
-                    onRerun = viewModel::runCheck
+                    model = state.model,
+                    modelError = state.modelError,
+                    onRerun = viewModel::runCheck,
+                    onPickModel = { modelPicker.launch(arrayOf("*/*")) }
                 )
             else -> LoadingScreen(state)
         }
@@ -149,7 +159,10 @@ private fun ResultScreen(
     profile: DeviceProfile,
     benchmark: CpuBenchmarkResult,
     recommendation: Recommendation,
-    onRerun: () -> Unit
+    model: GgufModelInfo?,
+    modelError: String?,
+    onRerun: () -> Unit,
+    onPickModel: () -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -271,6 +284,9 @@ private fun ResultScreen(
             Spacer(Modifier.height(10.dp))
         }
 
+        SectionTitle("模型文件（可选）")
+        ModelSection(profile, model, modelError, onPickModel)
+
         if (recommendation.bottlenecks.isNotEmpty()) {
             SectionTitle("风险与瓶颈")
             Panel {
@@ -304,7 +320,7 @@ private fun ResultScreen(
         Text("说明", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Muted)
         Spacer(Modifier.height(4.dp))
         Text(
-            text = "报告基于当前系统快照与约 1 秒的多线程浮点基准；实际 token/s 受内存带宽、发热降频与推理引擎实现影响。本版本不下载模型、不调用推理引擎。",
+            text = "报告基于当前系统快照与约 1 秒的多线程浮点基准；未选择模型文件时，规模与上下文为档位估算；选择 GGUF 后按文件元数据与张量目录实测，KV cache 按 FP16 计算。本版本不下载模型、不调用推理引擎。",
             fontSize = 11.sp,
             lineHeight = 16.sp,
             color = Muted
@@ -322,7 +338,7 @@ private fun ResultScreen(
         }
         Spacer(Modifier.height(10.dp))
         Text(
-            text = "DeviceFit v0.1 · minSdk 24 · 无危险权限",
+            text = "DeviceFit v0.2 · minSdk 24 · 无危险权限",
             modifier = Modifier.fillMaxWidth(),
             fontSize = 10.5.sp,
             color = Muted,
@@ -343,7 +359,7 @@ private fun Header(profile: DeviceProfile) {
             Text("DeviceFit", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
             Text("端侧大模型设备体检", fontSize = 11.sp, color = Muted)
         }
-        Text("v0.1", fontSize = 11.sp, color = Muted)
+        Text("v0.2", fontSize = 11.sp, color = Muted)
     }
     Spacer(Modifier.height(14.dp))
     Text(
@@ -448,6 +464,119 @@ private fun RecommendationCard(item: RecommendationItem) {
                 color = Color(0xFF4B5563)
             )
         }
+    }
+}
+
+@Composable
+private fun ModelSection(
+    profile: DeviceProfile,
+    model: GgufModelInfo?,
+    modelError: String?,
+    onPick: () -> Unit
+) {
+    if (model == null) {
+        Panel {
+            Column(modifier = Modifier.padding(vertical = 12.dp)) {
+                Text(
+                    text = "选一个 .gguf 文件，用真实的参数量、量化类型与层数替换档位估算，并算出这台机器能开多大上下文。文件只在本地读取头部，不会上传。",
+                    fontSize = 12.sp,
+                    lineHeight = 18.sp,
+                    color = Color(0xFF4B5563)
+                )
+                if (modelError != null) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = "解析失败：$modelError",
+                        fontSize = 11.5.sp,
+                        color = Color(0xFFB91C1C)
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
+                Button(
+                    onClick = onPick,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(44.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Teal)
+                ) {
+                    Text("选择 GGUF 模型", fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+        return
+    }
+
+    Panel {
+        MetricRow(
+            label = "模型",
+            value = model.modelName ?: model.fileName,
+            detail = "${model.architecture} · ${model.quantLabel} · ${Format.bytes(model.fileSizeBytes)}"
+        )
+        MetricRow(
+            label = "参数",
+            value = Format.params(model.parameterCount),
+            detail = "权重实测 ${Format.bytes(model.weightBytes)}"
+        )
+        MetricRow(
+            label = "结构",
+            value = "${model.blockCount} 层 · ${model.headCount} 头",
+            detail = "KV 头 ${model.headCountKv} · head_dim ${model.headDim} · " +
+                "原生上下文 ${model.trainedContext}" +
+                if (model.contextFromFile) "" else "（文件未声明，按默认值）",
+            last = true
+        )
+    }
+    Spacer(Modifier.height(10.dp))
+    Panel {
+        Column(modifier = Modifier.padding(vertical = 10.dp)) {
+            Row(verticalAlignment = Alignment.Bottom) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = if (model.kvBytesPerToken() > 0) {
+                            Format.mb(RecommendationEngine.kvBytesPer1kTokens(model))
+                        } else {
+                            "无法估算"
+                        },
+                        fontSize = 26.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Teal
+                    )
+                    Text("KV cache · 每 1K token（FP16）", fontSize = 11.sp, color = Muted)
+                }
+                Surface(color = Color(0xFFE6F7F4), shape = RoundedCornerShape(50)) {
+                    Text(
+                        text = if (model.kvBytesPerToken() > 0) {
+                            "最多 ${RecommendationEngine.maxContext(profile, model)} 上下文"
+                        } else {
+                            "结构信息不足"
+                        },
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Teal
+                    )
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = "上限按可用内存的 60% 扣除权重与 300 MB 运行时开销后反推，并受文件原生上下文约束。",
+                fontSize = 11.sp,
+                lineHeight = 16.sp,
+                color = Muted
+            )
+        }
+    }
+    Spacer(Modifier.height(10.dp))
+    Button(
+        onClick = onPick,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(40.dp),
+        shape = RoundedCornerShape(12.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF1F5F4), contentColor = Teal)
+    ) {
+        Text("换一个模型文件", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
     }
 }
 
