@@ -1,5 +1,6 @@
 package com.devicefit.app
 
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -27,10 +28,16 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -45,6 +52,9 @@ import com.devicefit.app.ui.theme.Teal
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun DeviceFitApp(viewModel: DeviceFitViewModel = viewModel()) {
@@ -186,6 +196,10 @@ private fun ResultScreen(
     onRunBenchmark: () -> Unit,
     onRunLongBenchmark: () -> Unit
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var exporting by remember { mutableStateOf(false) }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -372,6 +386,52 @@ private fun ResultScreen(
         )
         Spacer(Modifier.height(16.dp))
         Button(
+            onClick = {
+                if (exporting) return@Button
+                exporting = true
+                scope.launch {
+                    try {
+                        val bitmap = withContext(Dispatchers.Default) {
+                            ReportExporter.render(
+                                profile, benchmark, recommendation, model, bench, longRun
+                            )
+                        }
+                        val file = withContext(Dispatchers.IO) {
+                            ReportExporter.save(context, bitmap)
+                        }
+                        Toast.makeText(
+                            context, "报告图片已生成：${file.name}", Toast.LENGTH_SHORT
+                        ).show()
+                        runCatching { ReportExporter.share(context, file) }
+                    } catch (error: Throwable) {
+                        Toast.makeText(
+                            context,
+                            "导出失败：${error.message ?: error.javaClass.simpleName}",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    } finally {
+                        exporting = false
+                    }
+                }
+            },
+            enabled = !exporting,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp),
+            shape = RoundedCornerShape(12.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = Color(0xFF134E4A),
+                disabledContainerColor = Line
+            )
+        ) {
+            Text(
+                text = if (exporting) "正在生成图片…" else "导出报告图片",
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+        Button(
             onClick = onRerun,
             modifier = Modifier
                 .fillMaxWidth()
@@ -383,7 +443,7 @@ private fun ResultScreen(
         }
         Spacer(Modifier.height(10.dp))
         Text(
-            text = "DeviceFit v0.5 · llama.cpp CPU · 无危险权限",
+            text = "DeviceFit v0.6 · llama.cpp CPU · 无危险权限",
             modifier = Modifier.fillMaxWidth(),
             fontSize = 10.5.sp,
             color = Muted,
@@ -404,7 +464,7 @@ private fun Header(profile: DeviceProfile) {
             Text("DeviceFit", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
             Text("端侧大模型设备体检", fontSize = 11.sp, color = Muted)
         }
-        Text("v0.5", fontSize = 11.sp, color = Muted)
+        Text("v0.6", fontSize = 11.sp, color = Muted)
     }
     Spacer(Modifier.height(14.dp))
     Text(

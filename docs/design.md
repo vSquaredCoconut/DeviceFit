@@ -1,4 +1,4 @@
-# DeviceFit 设计说明（v0.5）
+# DeviceFit 设计说明（v0.6）
 
 ## 1. 目标与非目标
 
@@ -306,14 +306,23 @@ prefill: llama_decode(128 token)                             // 记录 ttftMs
 7. 真机跑分：未选模型时显示说明与禁用的按钮；复制中显示进度；跑分中显示进度条；完成后展示 3 轮均值/波动、首轮→末轮变化、各轮明细、加载耗时与线程数，以及进程内存驻留与设备温度（读不到时显示「系统未暴露」），可重新跑分；
 8. 长序列压力测试：固定 2048 上下文连续生成 256 token，展示首 token、整体生成速度、4 段分段速度（首段→末段与降幅）、内存走势（起始→结束、增量、峰值）与温度，可重新运行；
 9. 风险与瓶颈：项目符号列表；
-10. 说明、重新体检按钮、版本信息。
+10. 说明、导出报告图片、重新体检按钮、版本信息。
 
 采用浅色主题、白卡片、细边框和单一青绿色强调色，减少旧设备上的渲染负担，也便于截图传播。
+
+### 7.1 报告图片导出（v0.6）
+
+- `ReportExporter` 用 `Bitmap(1080 × 4200)` + `Canvas` 绘制，最后按实际内容高度裁剪；
+- 卡片采用两遍布局：第一遍空跑计算内容高度，铺白色圆角背景与边框；第二遍真正绘制文字，避免背景盖住内容；
+- 内容包含品牌头、结论卡（结论标签 + 标题 + 摘要 + 核心配置）、体检结果、CPU 算力、建议配置、模型信息、3 轮跑分、长序列测试与页脚；
+- 图片写入 `cache/reports/devicefit-report-yyyyMMdd-HHmmss.png`，再用 `FileProvider` 生成 `content://` URI，通过 `ACTION_SEND`（`image/png` + `FLAG_GRANT_READ_URI_PERMISSION`）调起系统分享面板；
+- 绘制在 `Dispatchers.Default`、写盘在 `Dispatchers.IO`，完成后 Toast 提示文件名；失败时 Toast 显示原因。
 
 ## 8. 兼容性与权限
 
 - `minSdk 24`：EGL14、`Build.SUPPORTED_ABIS`、`StatFs.totalBytes` 等 API 均可用；`Build.SOC_MODEL` 等 API 31 字段做了版本判断。
 - 无危险权限：内存、CPU、GPU、存储、Build 信息均不需要用户授权；安装包中仅保留 AndroidX 自动加入的签名级动态广播权限。
+- 报告导出使用的 `FileProvider` 是应用内 `ContentProvider`，只在分享时临时授予读权限，不申请存储权限；分享图片位于应用缓存目录，系统清理缓存后失效。
 - 单 Activity：屏幕旋转通过 `configChanges` 避免重建，体检状态保存在 `ViewModel`。
 - 屏幕方向固定竖屏，保证截图一致。
 
