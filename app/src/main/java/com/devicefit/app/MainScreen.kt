@@ -76,9 +76,13 @@ fun DeviceFitApp(viewModel: DeviceFitViewModel = viewModel()) {
                     benchRunning = state.benchRunning,
                     bench = state.bench,
                     benchError = state.benchError,
+                    longRunning = state.longRunning,
+                    longRun = state.longRun,
+                    longError = state.longError,
                     onRerun = viewModel::runCheck,
                     onPickModel = { modelPicker.launch(arrayOf("*/*")) },
-                    onRunBenchmark = viewModel::runBenchmark
+                    onRunBenchmark = viewModel::runBenchmark,
+                    onRunLongBenchmark = viewModel::runLongBenchmark
                 )
             else -> LoadingScreen(state)
         }
@@ -174,9 +178,13 @@ private fun ResultScreen(
     benchRunning: Boolean,
     bench: LlamaBenchResult?,
     benchError: String?,
+    longRunning: Boolean,
+    longRun: LongRunResult?,
+    longError: String?,
     onRerun: () -> Unit,
     onPickModel: () -> Unit,
-    onRunBenchmark: () -> Unit
+    onRunBenchmark: () -> Unit,
+    onRunLongBenchmark: () -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -313,6 +321,17 @@ private fun ResultScreen(
             onRun = onRunBenchmark
         )
 
+        SectionTitle("长序列压力测试 · 2048 上下文")
+        LongRunSection(
+            model = model,
+            modelPath = modelPath,
+            copying = copying,
+            running = longRunning,
+            result = longRun,
+            error = longError,
+            onRun = onRunLongBenchmark
+        )
+
         if (recommendation.bottlenecks.isNotEmpty()) {
             SectionTitle("风险与瓶颈")
             Panel {
@@ -364,7 +383,7 @@ private fun ResultScreen(
         }
         Spacer(Modifier.height(10.dp))
         Text(
-            text = "DeviceFit v0.4 · llama.cpp CPU · 无危险权限",
+            text = "DeviceFit v0.5 · llama.cpp CPU · 无危险权限",
             modifier = Modifier.fillMaxWidth(),
             fontSize = 10.5.sp,
             color = Muted,
@@ -385,7 +404,7 @@ private fun Header(profile: DeviceProfile) {
             Text("DeviceFit", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
             Text("端侧大模型设备体检", fontSize = 11.sp, color = Muted)
         }
-        Text("v0.4", fontSize = 11.sp, color = Muted)
+        Text("v0.5", fontSize = 11.sp, color = Muted)
     }
     Spacer(Modifier.height(14.dp))
     Text(
@@ -777,6 +796,157 @@ private fun BenchmarkSection(
                         running -> "跑分进行中…"
                         bench != null -> "重新跑分"
                         else -> "运行真机跑分"
+                    },
+                    fontSize = 13.5.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LongRunSection(
+    model: GgufModelInfo?,
+    modelPath: String?,
+    copying: Boolean,
+    running: Boolean,
+    result: LongRunResult?,
+    error: String?,
+    onRun: () -> Unit
+) {
+    val ready = model != null && modelPath != null && !copying
+    Panel {
+        Column(modifier = Modifier.padding(vertical = 10.dp)) {
+            when {
+                model == null || modelPath == null -> {
+                    Text(
+                        text = "先在上方选择一个 .gguf 模型。长序列测试会用 2048 上下文，" +
+                            "先做 128 token 的 prompt 处理，再连续生成 256 token，约需 20–30 秒。",
+                        fontSize = 12.sp,
+                        lineHeight = 18.sp,
+                        color = Color(0xFF4B5563)
+                    )
+                }
+                else -> {
+                    if (result != null) {
+                        MetricRow(
+                            label = "首 token",
+                            value = "${Format.decimal(result.ttftMs, 0)} ms",
+                            detail = "上下文 ${result.ctxSize} · prompt ${result.ppTokens} token"
+                        )
+                        MetricRow(
+                            label = "生成速度",
+                            value = "${Format.decimal(result.tgTokPerSec, 1)} token/s",
+                            detail = "连续 ${result.genTokens} token 的平均值"
+                        )
+                        MetricRow(
+                            label = "分段速度",
+                            value = "${Format.decimal(result.chunkFirst ?: 0.0, 1)} → " +
+                                "${Format.decimal(result.chunkLast ?: 0.0, 1)} token/s",
+                            detail = buildString {
+                                append("${result.chunkTps.size} 段：")
+                                append(result.chunkTps.joinToString(" / ") {
+                                    Format.decimal(it, 1)
+                                })
+                                val drop = result.chunkDropPct
+                                if (drop != null) {
+                                    append("（")
+                                    append(if (drop >= 0) "降 " else "升 ")
+                                    append(Format.decimal(kotlin.math.abs(drop), 1))
+                                    append("%）")
+                                }
+                            }
+                        )
+                        MetricRow(
+                            label = "内存走势",
+                            value = result.rssPeakMb?.let { "峰值 ${Format.decimal(it, 0)} MB" }
+                                ?: "不可用",
+                            detail = buildString {
+                                val start = result.rssStartMb
+                                val end = result.rssEndMb
+                                val delta = result.rssDeltaMb
+                                when {
+                                    start != null && end != null && delta != null ->
+                                        append("起始 ${Format.decimal(start, 0)} → 结束 " +
+                                            "${Format.decimal(end, 0)} MB（${if (delta >= 0) "+" else ""}" +
+                                            "${Format.decimal(delta, 0)} MB）")
+                                    else -> append("系统未暴露进程 RSS")
+                                }
+                            }
+                        )
+                        MetricRow(
+                            label = "设备温度",
+                            value = result.tempPeakC?.let { "${Format.decimal(it, 1)}°C" }
+                                ?: "不可用",
+                            detail = buildString {
+                                val base = result.tempBaselineC
+                                val delta = result.tempDeltaC
+                                when {
+                                    base != null && delta != null ->
+                                        append("基线 ${Format.decimal(base, 1)}°C，变化 " +
+                                            "${if (delta >= 0) "+" else ""}${Format.decimal(delta, 1)}°C")
+                                    base != null -> append("基线 ${Format.decimal(base, 1)}°C")
+                                    else -> append("系统未暴露温度传感器")
+                                }
+                            },
+                            last = true
+                        )
+                    } else if (!running) {
+                        Text(
+                            text = "尚未运行。固定 2048 上下文连续生成 256 token，" +
+                                "比短跑分更能暴露降频与内存增长，期间 CPU 会满载约 20–30 秒。",
+                            fontSize = 12.sp,
+                            lineHeight = 18.sp,
+                            color = Color(0xFF4B5563)
+                        )
+                    }
+                }
+            }
+
+            if (running) {
+                Spacer(Modifier.height(10.dp))
+                LinearProgressIndicator(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(6.dp)
+                        .clip(RoundedCornerShape(3.dp)),
+                    color = Teal,
+                    trackColor = Line
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = "正在连续生成 256 token，期间 CPU 会满载…",
+                    fontSize = 11.sp,
+                    color = Muted
+                )
+            }
+
+            if (error != null) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = "长序列测试失败：$error",
+                    fontSize = 11.5.sp,
+                    lineHeight = 16.sp,
+                    color = Color(0xFFB91C1C)
+                )
+            }
+
+            Spacer(Modifier.height(12.dp))
+            Button(
+                onClick = onRun,
+                enabled = ready && !running,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(44.dp),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Teal)
+            ) {
+                Text(
+                    text = when {
+                        running -> "长序列测试中…"
+                        result != null -> "重新运行长序列测试"
+                        else -> "运行长序列测试"
                     },
                     fontSize = 13.5.sp,
                     fontWeight = FontWeight.Bold

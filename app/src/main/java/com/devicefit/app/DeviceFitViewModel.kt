@@ -32,6 +32,9 @@ data class UiState(
     val benchRunning: Boolean = false,
     val bench: LlamaBenchResult? = null,
     val benchError: String? = null,
+    val longRunning: Boolean = false,
+    val longRun: LongRunResult? = null,
+    val longError: String? = null,
     val error: String? = null
 )
 
@@ -43,6 +46,7 @@ class DeviceFitViewModel(application: Application) : AndroidViewModel(applicatio
     private var checkJob: Job? = null
     private var modelJob: Job? = null
     private var benchJob: Job? = null
+    private var longJob: Job? = null
 
     init {
         runCheck()
@@ -51,15 +55,18 @@ class DeviceFitViewModel(application: Application) : AndroidViewModel(applicatio
     fun runCheck() {
         checkJob?.cancel()
         benchJob?.cancel()
+        longJob?.cancel()
         val loadedModel = state.model
         val loadedPath = state.modelPath
         val loadedBench = state.bench
+        val loadedLong = state.longRun
         checkJob = viewModelScope.launch {
             state = UiState(
                 Phase.INSPECTING,
                 model = loadedModel,
                 modelPath = loadedPath,
-                bench = loadedBench
+                bench = loadedBench,
+                longRun = loadedLong
             )
             try {
                 val profile = DeviceInspector(getApplication()).inspect()
@@ -68,7 +75,8 @@ class DeviceFitViewModel(application: Application) : AndroidViewModel(applicatio
                     profile = profile,
                     model = loadedModel,
                     modelPath = loadedPath,
-                    bench = loadedBench
+                    bench = loadedBench,
+                    longRun = loadedLong
                 )
 
                 val benchmark = CpuBenchmark().run(profile.cpuCores)
@@ -84,7 +92,8 @@ class DeviceFitViewModel(application: Application) : AndroidViewModel(applicatio
                     recommendation = recommendation,
                     model = loadedModel,
                     modelPath = loadedPath,
-                    bench = loadedBench
+                    bench = loadedBench,
+                    longRun = loadedLong
                 )
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -94,7 +103,8 @@ class DeviceFitViewModel(application: Application) : AndroidViewModel(applicatio
                     error = error.message ?: error.javaClass.simpleName,
                     model = loadedModel,
                     modelPath = loadedPath,
-                    bench = loadedBench
+                    bench = loadedBench,
+                    longRun = loadedLong
                 )
             }
         }
@@ -105,6 +115,7 @@ class DeviceFitViewModel(application: Application) : AndroidViewModel(applicatio
         val benchmark = state.benchmark ?: return
         modelJob?.cancel()
         benchJob?.cancel()
+        longJob?.cancel()
         modelJob = viewModelScope.launch {
             state = state.copy(
                 modelError = null,
@@ -113,7 +124,10 @@ class DeviceFitViewModel(application: Application) : AndroidViewModel(applicatio
                 copyProgress = null,
                 bench = null,
                 benchRunning = false,
-                benchError = null
+                benchError = null,
+                longRun = null,
+                longRunning = false,
+                longError = null
             )
             try {
                 val resolver = getApplication<Application>().contentResolver
@@ -183,6 +197,41 @@ class DeviceFitViewModel(application: Application) : AndroidViewModel(applicatio
                 state = state.copy(
                     benchRunning = false,
                     benchError = error.message ?: error.javaClass.simpleName
+                )
+            }
+        }
+    }
+
+    /**
+     * 长序列压力测试：固定 2048 上下文，连续生成 256 token，
+     * 期间 native 层按段采样生成速度与进程 RSS。
+     */
+    fun runLongBenchmark() {
+        val profile = state.profile ?: return
+        val model = state.model ?: return
+        val path = state.modelPath ?: return
+        if (state.longRunning) return
+        longJob?.cancel()
+        longJob = viewModelScope.launch {
+            state = state.copy(longRunning = true, longError = null)
+            try {
+                val baseline = withContext(Dispatchers.IO) { SystemProbe.sample() }
+                val threads = RecommendationEngine.threadsFor(profile, model)
+                val raw = withContext(Dispatchers.Default) {
+                    LlamaBenchmark.runLong(path, threads)
+                }
+                val peak = withContext(Dispatchers.IO) { SystemProbe.sample() }
+                val result = raw.copy(
+                    tempBaselineC = baseline.tempC,
+                    tempPeakC = peak.tempC ?: baseline.tempC
+                )
+                state = state.copy(longRunning = false, longRun = result, longError = null)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Throwable) {
+                state = state.copy(
+                    longRunning = false,
+                    longError = error.message ?: error.javaClass.simpleName
                 )
             }
         }
