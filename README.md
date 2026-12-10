@@ -155,6 +155,7 @@ adb shell am start -n com.devicefit.app/.MainActivity
   ```
 - 运行表现：冷启动 `Displayed +1s138ms`，体检与基准在 3 秒内完成，logcat 无 `FATAL` / `AndroidRuntime` 异常；多线程跑出 **7.33 GFLOPS**（8 线程、每线程 143M 次迭代、2502 ms），单线程 1.91 GFLOPS，并行扩展 3.8×，档位「较高档」。
 - 页面渲染：结论卡（可以跑）、体检结果、CPU 算力、四类建议与依据全部正常显示，数值非 0、无「未知」；结论为 **1.5B · Q4 · 4 线程 · 2048 上下文**，与阈值规则推算一致。截图见 [docs/screenshot_result.png](docs/screenshot_result.png)。
+- 清后台复测：`am force-stop` 后重新体检，可用内存由 1.8 GB 升至 **2.0 GB**（`/proc/meminfo` 的 MemAvailable 1.87 GB），结论与参数不变；说明 1.5B Q4 的余量判断对后台占用不敏感，规则稳定。截图见 [docs/screenshot_retest.png](docs/screenshot_retest.png)。
 - 工程位于含中文的目录，构建启用了 `android.overridePathCheck=true`；迁移到纯 ASCII 路径后可删除该行。
 
 ## 已知限制
