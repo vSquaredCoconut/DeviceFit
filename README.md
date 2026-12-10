@@ -148,12 +148,13 @@ adb shell am start -n com.devicefit.app/.MainActivity
 
 - 构建：`gradlew.bat assembleDebug` 成功（Gradle 8.7 / AGP 8.5.2 / JDK 17 / compileSdk 34），debug APK 约 8.3 MB。
 - 产物校验：`aapt2 dump badging` 确认 `sdkVersion:24`、`targetSdkVersion:34`、启动 Activity 为 `com.devicefit.app.MainActivity`。
-- 真机：`adb devices -l` 未发现设备，`adb install` 返回 `adb: no devices/emulators found`，未执行安装与页面人工验证；当前卡在「设备未被 adb 识别」，需要在手机上开启 USB 调试、安装驱动并确认 RSA 授权后重试：
+- 真机验证通过：OPPO PHJ110（`MT6833V/ZA`，Android 13 / API 33，arm64-v8a，8 核 2.20 GHz，Mali-G57 MC2，5.5 GB 内存 / 106.7 GB 存储）通过 USB 连接，`adb devices -l` 返回 `TSIRBALVKNNFVGMN device`，`adb install -r` 返回 `Success`。
   ```bash
-  adb devices -l
-  adb install -r app/build/outputs/apk/debug/app-debug.apk
-  adb shell am start -n com.devicefit.app/.MainActivity
+  adb -s TSIRBALVKNNFVGMN install -r app/build/outputs/apk/debug/app-debug.apk
+  adb -s TSIRBALVKNNFVGMN shell am start -n com.devicefit.app/.MainActivity
   ```
+- 运行表现：冷启动 `Displayed +1s138ms`，体检与基准在 3 秒内完成，logcat 无 `FATAL` / `AndroidRuntime` 异常；多线程跑出 **7.33 GFLOPS**（8 线程、每线程 143M 次迭代、2502 ms），单线程 1.91 GFLOPS，并行扩展 3.8×，档位「较高档」。
+- 页面渲染：结论卡（可以跑）、体检结果、CPU 算力、四类建议与依据全部正常显示，数值非 0、无「未知」；结论为 **1.5B · Q4 · 4 线程 · 2048 上下文**，与阈值规则推算一致。截图见 [docs/screenshot_result.png](docs/screenshot_result.png)。
 - 工程位于含中文的目录，构建启用了 `android.overridePathCheck=true`；迁移到纯 ASCII 路径后可删除该行。
 
 ## 已知限制
