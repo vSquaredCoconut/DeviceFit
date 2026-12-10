@@ -70,8 +70,15 @@ fun DeviceFitApp(viewModel: DeviceFitViewModel = viewModel()) {
                     recommendation = recommendation,
                     model = state.model,
                     modelError = state.modelError,
+                    modelPath = state.modelPath,
+                    copying = state.copying,
+                    copyProgress = state.copyProgress,
+                    benchRunning = state.benchRunning,
+                    bench = state.bench,
+                    benchError = state.benchError,
                     onRerun = viewModel::runCheck,
-                    onPickModel = { modelPicker.launch(arrayOf("*/*")) }
+                    onPickModel = { modelPicker.launch(arrayOf("*/*")) },
+                    onRunBenchmark = viewModel::runBenchmark
                 )
             else -> LoadingScreen(state)
         }
@@ -161,8 +168,15 @@ private fun ResultScreen(
     recommendation: Recommendation,
     model: GgufModelInfo?,
     modelError: String?,
+    modelPath: String?,
+    copying: Boolean,
+    copyProgress: Float?,
+    benchRunning: Boolean,
+    bench: LlamaBenchResult?,
+    benchError: String?,
     onRerun: () -> Unit,
-    onPickModel: () -> Unit
+    onPickModel: () -> Unit,
+    onRunBenchmark: () -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -287,6 +301,18 @@ private fun ResultScreen(
         SectionTitle("模型文件（可选）")
         ModelSection(profile, model, modelError, onPickModel)
 
+        SectionTitle("真机跑分 · llama.cpp")
+        BenchmarkSection(
+            model = model,
+            modelPath = modelPath,
+            copying = copying,
+            copyProgress = copyProgress,
+            running = benchRunning,
+            bench = bench,
+            error = benchError,
+            onRun = onRunBenchmark
+        )
+
         if (recommendation.bottlenecks.isNotEmpty()) {
             SectionTitle("风险与瓶颈")
             Panel {
@@ -320,7 +346,7 @@ private fun ResultScreen(
         Text("说明", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Muted)
         Spacer(Modifier.height(4.dp))
         Text(
-            text = "报告基于当前系统快照与约 1 秒的多线程浮点基准；未选择模型文件时，规模与上下文为档位估算；选择 GGUF 后按文件元数据与张量目录实测，KV cache 按 FP16 计算。本版本不下载模型、不调用推理引擎。",
+            text = "报告基于当前系统快照与约 1 秒的多线程浮点基准；未选择模型文件时，规模与上下文为档位估算；选择 GGUF 后按文件元数据与张量目录实测，KV cache 按 FP16 计算。真机跑分使用内置 llama.cpp CPU 后端，仅在手动点击后加载模型，不会上传任何文件。",
             fontSize = 11.sp,
             lineHeight = 16.sp,
             color = Muted
@@ -338,7 +364,7 @@ private fun ResultScreen(
         }
         Spacer(Modifier.height(10.dp))
         Text(
-            text = "DeviceFit v0.2 · minSdk 24 · 无危险权限",
+            text = "DeviceFit v0.3 · llama.cpp CPU · 无危险权限",
             modifier = Modifier.fillMaxWidth(),
             fontSize = 10.5.sp,
             color = Muted,
@@ -359,7 +385,7 @@ private fun Header(profile: DeviceProfile) {
             Text("DeviceFit", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
             Text("端侧大模型设备体检", fontSize = 11.sp, color = Muted)
         }
-        Text("v0.2", fontSize = 11.sp, color = Muted)
+        Text("v0.3", fontSize = 11.sp, color = Muted)
     }
     Spacer(Modifier.height(14.dp))
     Text(
@@ -577,6 +603,143 @@ private fun ModelSection(
         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF1F5F4), contentColor = Teal)
     ) {
         Text("换一个模型文件", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun BenchmarkSection(
+    model: GgufModelInfo?,
+    modelPath: String?,
+    copying: Boolean,
+    copyProgress: Float?,
+    running: Boolean,
+    bench: LlamaBenchResult?,
+    error: String?,
+    onRun: () -> Unit
+) {
+    val ready = model != null && modelPath != null && !copying
+    Panel {
+        Column(modifier = Modifier.padding(vertical = 10.dp)) {
+            when {
+                copying -> {
+                    Text(
+                        text = "正在把模型复制到应用私有目录" +
+                            if (copyProgress != null) {
+                                "（${(copyProgress * 100).toInt()}%）"
+                            } else "",
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = Ink
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    LinearProgressIndicator(
+                        progress = copyProgress ?: 0f,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(6.dp)
+                            .clip(RoundedCornerShape(3.dp)),
+                        color = Teal,
+                        trackColor = Line
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = "复制完成后才能加载；文件较大时请保持屏幕亮起。",
+                        fontSize = 11.sp,
+                        color = Muted
+                    )
+                }
+                model == null || modelPath == null -> {
+                    Text(
+                        text = "先在上方选择一个 .gguf 模型。跑分会用 llama.cpp 的 CPU 后端加载模型，" +
+                            "先做 128 token 的 prompt 处理，再连续解码 32 token。",
+                        fontSize = 12.sp,
+                        lineHeight = 18.sp,
+                        color = Color(0xFF4B5563)
+                    )
+                }
+                else -> {
+                    if (bench != null) {
+                        MetricRow(
+                            label = "生成速度",
+                            value = "${Format.decimal(bench.tgTokPerSec, 1)} token/s",
+                            detail = "连续解码 ${bench.tgTokens} token · ${bench.threads} 线程 · 纯 CPU"
+                        )
+                        MetricRow(
+                            label = "处理速度",
+                            value = "${Format.decimal(bench.ppTokPerSec, 1)} token/s",
+                            detail = "prompt ${bench.ppTokens} token 一次性前向"
+                        )
+                        MetricRow(
+                            label = "首 token",
+                            value = "${Format.decimal(bench.ttftMs, 0)} ms",
+                            detail = "从开始处理 prompt 到产出第一个 token"
+                        )
+                        MetricRow(
+                            label = "加载耗时",
+                            value = "${Format.decimal(bench.loadMs / 1000.0, 2)} s",
+                            detail = "mmap 读取 GGUF 权重并初始化上下文",
+                            last = true
+                        )
+                    } else if (!running) {
+                        Text(
+                            text = "尚未跑分。点击后会真实加载模型并占用 CPU 数秒，结果只保存在本机。",
+                            fontSize = 12.sp,
+                            lineHeight = 18.sp,
+                            color = Color(0xFF4B5563)
+                        )
+                    }
+                }
+            }
+
+            if (running) {
+                Spacer(Modifier.height(10.dp))
+                LinearProgressIndicator(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(6.dp)
+                        .clip(RoundedCornerShape(3.dp)),
+                    color = Teal,
+                    trackColor = Line
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = "正在加载模型并跑分，期间 CPU 会满载…",
+                    fontSize = 11.sp,
+                    color = Muted
+                )
+            }
+
+            if (error != null) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = "跑分失败：$error",
+                    fontSize = 11.5.sp,
+                    lineHeight = 16.sp,
+                    color = Color(0xFFB91C1C)
+                )
+            }
+
+            Spacer(Modifier.height(12.dp))
+            Button(
+                onClick = onRun,
+                enabled = ready && !running,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(44.dp),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Teal)
+            ) {
+                Text(
+                    text = when {
+                        running -> "跑分进行中…"
+                        bench != null -> "重新跑分"
+                        else -> "运行真机跑分"
+                    },
+                    fontSize = 13.5.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
     }
 }
 

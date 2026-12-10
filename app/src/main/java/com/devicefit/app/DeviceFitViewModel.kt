@@ -14,6 +14,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.io.IOException
 
 enum class Phase { INSPECTING, BENCHMARKING, ERROR, DONE }
@@ -25,6 +26,12 @@ data class UiState(
     val recommendation: Recommendation? = null,
     val model: GgufModelInfo? = null,
     val modelError: String? = null,
+    val modelPath: String? = null,
+    val copying: Boolean = false,
+    val copyProgress: Float? = null,
+    val benchRunning: Boolean = false,
+    val bench: LlamaBenchResult? = null,
+    val benchError: String? = null,
     val error: String? = null
 )
 
@@ -35,6 +42,7 @@ class DeviceFitViewModel(application: Application) : AndroidViewModel(applicatio
 
     private var checkJob: Job? = null
     private var modelJob: Job? = null
+    private var benchJob: Job? = null
 
     init {
         runCheck()
@@ -42,12 +50,26 @@ class DeviceFitViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun runCheck() {
         checkJob?.cancel()
+        benchJob?.cancel()
         val loadedModel = state.model
+        val loadedPath = state.modelPath
+        val loadedBench = state.bench
         checkJob = viewModelScope.launch {
-            state = UiState(Phase.INSPECTING, model = loadedModel)
+            state = UiState(
+                Phase.INSPECTING,
+                model = loadedModel,
+                modelPath = loadedPath,
+                bench = loadedBench
+            )
             try {
                 val profile = DeviceInspector(getApplication()).inspect()
-                state = UiState(Phase.BENCHMARKING, profile = profile, model = loadedModel)
+                state = UiState(
+                    Phase.BENCHMARKING,
+                    profile = profile,
+                    model = loadedModel,
+                    modelPath = loadedPath,
+                    bench = loadedBench
+                )
 
                 val benchmark = CpuBenchmark().run(profile.cpuCores)
                 val recommendation = if (loadedModel != null) {
@@ -60,7 +82,9 @@ class DeviceFitViewModel(application: Application) : AndroidViewModel(applicatio
                     profile = profile,
                     benchmark = benchmark,
                     recommendation = recommendation,
-                    model = loadedModel
+                    model = loadedModel,
+                    modelPath = loadedPath,
+                    bench = loadedBench
                 )
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -68,7 +92,9 @@ class DeviceFitViewModel(application: Application) : AndroidViewModel(applicatio
                 state = UiState(
                     phase = Phase.ERROR,
                     error = error.message ?: error.javaClass.simpleName,
-                    model = loadedModel
+                    model = loadedModel,
+                    modelPath = loadedPath,
+                    bench = loadedBench
                 )
             }
         }
@@ -78,23 +104,40 @@ class DeviceFitViewModel(application: Application) : AndroidViewModel(applicatio
         val profile = state.profile ?: return
         val benchmark = state.benchmark ?: return
         modelJob?.cancel()
+        benchJob?.cancel()
         modelJob = viewModelScope.launch {
-            state = state.copy(modelError = null)
+            state = state.copy(
+                modelError = null,
+                modelPath = null,
+                copying = false,
+                copyProgress = null,
+                bench = null,
+                benchRunning = false,
+                benchError = null
+            )
             try {
+                val resolver = getApplication<Application>().contentResolver
+                val name = queryDisplayName(resolver, uri)
+                    ?: uri.lastPathSegment
+                    ?: "model.gguf"
+                val size = querySize(resolver, uri)
+
                 val info = withContext(Dispatchers.IO) {
-                    val resolver = getApplication<Application>().contentResolver
-                    val name = queryDisplayName(resolver, uri)
-                        ?: uri.lastPathSegment
-                        ?: "model.gguf"
-                    val size = querySize(resolver, uri)
                     resolver.openInputStream(uri)?.use { input ->
                         GgufParser.parse(input, size, name)
                     } ?: throw IOException("无法读取所选文件")
                 }
+
+                state = state.copy(model = info, copying = true, copyProgress = 0f)
+                val localPath = withContext(Dispatchers.IO) { copyToPrivateDir(resolver, uri, info) }
+
                 val currentProfile = state.profile ?: profile
                 val currentBenchmark = state.benchmark ?: benchmark
                 state = state.copy(
                     model = info,
+                    modelPath = localPath,
+                    copying = false,
+                    copyProgress = null,
                     modelError = null,
                     recommendation = RecommendationEngine.evaluateForModel(
                         currentProfile, currentBenchmark, info
@@ -104,10 +147,100 @@ class DeviceFitViewModel(application: Application) : AndroidViewModel(applicatio
                 throw cancelled
             } catch (error: Throwable) {
                 state = state.copy(
+                    copying = false,
+                    copyProgress = null,
                     modelError = error.message ?: error.javaClass.simpleName
                 )
             }
         }
+    }
+
+    fun runBenchmark() {
+        val profile = state.profile ?: return
+        val model = state.model ?: return
+        val path = state.modelPath ?: return
+        if (state.benchRunning) return
+        benchJob?.cancel()
+        benchJob = viewModelScope.launch {
+            state = state.copy(benchRunning = true, benchError = null)
+            try {
+                val threads = RecommendationEngine.threadsFor(profile, model)
+                val result = withContext(Dispatchers.Default) {
+                    LlamaBenchmark.run(path, threads)
+                }
+                state = state.copy(benchRunning = false, bench = result, benchError = null)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Throwable) {
+                state = state.copy(
+                    benchRunning = false,
+                    benchError = error.message ?: error.javaClass.simpleName
+                )
+            }
+        }
+    }
+
+    /**
+     * 把 SAF 选中的模型复制到应用私有目录，native 层只能读绝对路径。
+     * llama.cpp 需要可 seek 的普通文件，ContentResolver 的流不满足。
+     */
+    private fun copyToPrivateDir(
+        resolver: ContentResolver,
+        uri: Uri,
+        info: GgufModelInfo
+    ): String {
+        val dir = File(getApplication<Application>().filesDir, "models")
+        if (!dir.exists() && !dir.mkdirs()) {
+            throw IOException("无法创建模型缓存目录")
+        }
+        val safeName = info.fileName.replace(Regex("[^A-Za-z0-9._-]"), "_")
+            .ifBlank { "model.gguf" }
+        val target = File(dir, safeName)
+        if (target.exists() && target.length() == info.fileSizeBytes && info.fileSizeBytes > 0) {
+            return target.absolutePath
+        }
+
+        // 只保留当前模型，避免多份 400 MB 文件占满存储。
+        dir.listFiles()?.forEach { file ->
+            if (file.name != target.name && !file.name.endsWith(".part")) {
+                file.delete()
+            }
+        }
+
+        val part = File(dir, "$safeName.part")
+        var copied = 0L
+        var lastPercent = -1
+        resolver.openInputStream(uri)?.use { input ->
+            part.outputStream().use { output ->
+                val buffer = ByteArray(1 shl 20)
+                while (true) {
+                    val read = input.read(buffer)
+                    if (read <= 0) break
+                    output.write(buffer, 0, read)
+                    copied += read
+                    if (info.fileSizeBytes > 0) {
+                        val percent = (copied * 100 / info.fileSizeBytes).toInt()
+                        if (percent != lastPercent) {
+                            lastPercent = percent
+                            state = state.copy(copyProgress = percent / 100f)
+                        }
+                    }
+                }
+            }
+        } ?: throw IOException("无法读取所选文件")
+
+        if (part.length() != info.fileSizeBytes && info.fileSizeBytes > 0) {
+            part.delete()
+            throw IOException("复制不完整：${part.length()} / ${info.fileSizeBytes} 字节")
+        }
+        if (target.exists()) {
+            target.delete()
+        }
+        if (!part.renameTo(target)) {
+            part.delete()
+            throw IOException("无法保存模型到应用私有目录")
+        }
+        return target.absolutePath
     }
 
     private fun queryDisplayName(resolver: ContentResolver, uri: Uri): String? {

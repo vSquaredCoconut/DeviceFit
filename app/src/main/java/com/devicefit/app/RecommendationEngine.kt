@@ -195,6 +195,16 @@ object RecommendationEngine {
     /** 每 1K token 的 KV cache 字节数，KV 按 FP16 计算。 */
     fun kvBytesPer1kTokens(model: GgufModelInfo): Long = model.kvBytesPerToken() * 1024
 
+    /** 推理线程数：0.5B 级别或小内存设备固定在 2 线程，其余最多 4 线程。 */
+    fun threadsFor(profile: DeviceProfile, model: GgufModelInfo): Int {
+        val totalGb = Format.gb(profile.totalRamBytes)
+        return minOf(
+            profile.performanceCores,
+            if (totalGb < 3.5 || model.parameterCount <= 600_000_000L) 2 else 4,
+            profile.cpuCores
+        ).coerceAtLeast(if (profile.cpuCores >= 2) 2 else 1)
+    }
+
     /**
      * 用可用内存的 60% 作为总预算，扣除权重与 300 MB 运行时开销后，按每 token 的 KV 开销
      * 反推最大上下文，按 256 对齐，并以文件声明的原生上下文为上限。0 表示连 512 都放不下。
@@ -223,11 +233,7 @@ object RecommendationEngine {
         val kvPer1kMb = kvBytesPer1kTokens(model) / MB.toDouble()
         val maxCtx = maxContext(profile, model)
 
-        val threads = minOf(
-            profile.performanceCores,
-            if (totalGb < 3.5 || model.parameterCount <= 600_000_000L) 2 else 4,
-            profile.cpuCores
-        ).coerceAtLeast(if (profile.cpuCores >= 2) 2 else 1)
+        val threads = threadsFor(profile, model)
 
         val context = when {
             kvPerToken <= 0L -> minOf(2048, model.trainedContext)

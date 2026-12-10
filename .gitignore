@@ -29,3 +29,6 @@ Thumbs.db
 
 # Logs
 *.log
+
+# 本地临时文件（引擎源码 zip、模型等）
+.tmp/

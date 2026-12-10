@@ -1,4 +1,4 @@
-# DeviceFit 设计说明（v0.2）
+# DeviceFit 设计说明（v0.3）
 
 ## 1. 目标与非目标
 
@@ -12,7 +12,7 @@
 
 ### 非目标
 
-- 不下载模型，不接入推理引擎，不做真实 token/s 跑分（v0.2 仅解析用户本地已有的 GGUF 文件头）。
+- 应用内不下载模型；v0.3 接入 llama.cpp 做真实跑分，但仅限 CPU 后端与单模型单线程组。
 - 不做机型白名单或云端数据库。
 - 不承诺「一定能跑」，只给出启动配置与风险提示。
 
@@ -210,7 +210,52 @@ maxContext    = floor(kvBudget / kvPerToken / 256) × 256，再以 context_lengt
 
 模型规模、量化档两项直接展示文件实测值，不再走 4.2 / 4.3 的档位推断；线程规则沿用 4.4。
 
-## 6. 界面信息架构
+## 6. 真机跑分（v0.3）
+
+### 6.1 引擎集成
+
+- 选用 llama.cpp（MIT），源码 vendored 到 `app/src/main/cpp/llama.cpp`，通过 `add_subdirectory` 静态链接；
+- CMake 选项：`BUILD_SHARED_LIBS=OFF`、`LLAMA_BUILD_TESTS/TOOLS/EXAMPLES/SERVER/COMMON=OFF`、`LLAMA_CURL=OFF`、`GGML_OPENMP=OFF`、`GGML_NATIVE=OFF`；
+- 仅打包 `arm64-v8a`，JNI 库 `libdevicefit_llama.so` 链接 `llama` 与 `log`；
+- JNI 入口：`nativeBenchmark(path, threads, ppTokens, tgTokens) -> double[4]`，依次为 PP token/s、TG token/s、首 token 毫秒、加载毫秒；失败抛 `IOException`。
+
+### 6.2 模型文件路径
+
+SAF 返回的 `content://` 流不可 seek，llama.cpp 需要普通文件：
+
+1. 先解析 GGUF 头，拿到文件名与大小；
+2. 复制到 `filesDir/models/<sanitized-name>`，1 MB 缓冲，按 1% 粒度更新进度；
+3. 写到 `.part` 临时文件，校验长度后 rename；
+4. 同名同尺寸文件直接复用；换模型时删除旧文件，避免多份 400 MB 占用；
+5. native 层只接收绝对路径。
+
+### 6.3 跑分流程
+
+```
+llama_backend_init()
+model = llama_model_load_from_file(path, n_gpu_layers = 0)   // 记录 loadMs
+ctx   = llama_init_from_model(model, n_ctx=512, n_batch=128, n_threads=threads)
+tokens = tokenize(固定英文语料) 循环拼到 128 token
+prefill: llama_decode(128 token)                             // 记录 ttftMs
+PP = 128 / ttftMs
+sampler = greedy
+循环 32 次：sample → decode(1 token)                         // 记录 genMs
+TG = 32 / genMs
+释放 sampler / ctx / model / backend
+```
+
+- 线程数沿用 4.4 的规则（0.5B 级别或小内存设备 2 线程，其余最多 4）；
+- 上下文固定 512，保证 128 + 32 token 放得下，KV 开销可忽略；
+- greedy 采样保证结果可复现，不引入随机性。
+
+### 6.4 口径与局限
+
+- 单次冷启动测量，未做多轮平均与热态复测；
+- 只覆盖 CPU 后端，不代表 Vulkan / NPU 性能；
+- 短序列（128 + 32 token）不代表长上下文与持续对话吞吐；
+- 结果受后台占用、温度与调度影响，差异在 10%–20% 属正常波动。
+
+## 7. 界面信息架构
 
 结果页从上到下：
 
@@ -220,25 +265,30 @@ maxContext    = floor(kvBudget / kvPerToken / 256) × 256，再以 context_lengt
 4. CPU 算力：GFLOPS、档位、进度条、线程/迭代/耗时、单线程与扩展比；
 5. 建议配置：四张卡，每张包含「项目 + 值 + 依据」；
 6. 模型文件（可选）：未选择时是说明 + 「选择 GGUF 模型」按钮；选择后展示模型名、参数量、量化、层数/头数/原生上下文，以及 KV cache 每 1K token 开销与最大上下文；
-7. 风险与瓶颈：项目符号列表；
-8. 说明、重新体检按钮、版本信息。
+7. 真机跑分：未选模型时显示说明与禁用的按钮；复制中显示进度；跑分中显示进度条；完成后展示生成速度、处理速度、首 token、加载耗时与线程数，可重新跑分；
+8. 风险与瓶颈：项目符号列表；
+9. 说明、重新体检按钮、版本信息。
 
 采用浅色主题、白卡片、细边框和单一青绿色强调色，减少旧设备上的渲染负担，也便于截图传播。
 
-## 7. 兼容性与权限
+## 8. 兼容性与权限
 
 - `minSdk 24`：EGL14、`Build.SUPPORTED_ABIS`、`StatFs.totalBytes` 等 API 均可用；`Build.SOC_MODEL` 等 API 31 字段做了版本判断。
 - 无危险权限：内存、CPU、GPU、存储、Build 信息均不需要用户授权；安装包中仅保留 AndroidX 自动加入的签名级动态广播权限。
 - 单 Activity：屏幕旋转通过 `configChanges` 避免重建，体检状态保存在 `ViewModel`。
 - 屏幕方向固定竖屏，保证截图一致。
 
-## 8. 验证方法
+## 9. 验证方法
 
-- `gradlew.bat assembleDebug` 编译通过，生成 debug APK。
-- 若连接真机：`adb install -r` 安装，启动后等待体检完成，截图确认页面完整、无崩溃。
+- `gradlew.bat assembleDebug` 编译通过，生成 debug APK（含 `libdevicefit_llama.so`）；
+- 中文路径下 native 构建会失败，需把源码镜像到 ASCII 路径后构建；
+- 连接真机：`adb install -r` 安装，`adb push` 一个真实 GGUF 到 `/sdcard/Download/`，在应用内选中并跑分；
+- 记录 PP / TG token/s、首 token、加载耗时与线程数，截图确认页面完整、无崩溃；
 - 无真机时：记录阻塞步骤（未识别设备 / 驱动 / 授权），保留编译产物与安装命令。
 
-## 9. 后续路线
+## 10. 后续路线
 
-1. **真机跑分**：集成 llama.cpp / MNN 最小推理 demo，测首 token 延迟与 token/s，把实测结果回填建议引擎，形成机型数据库（需 NDK、CMake 与真实模型文件）。
-2. **增强**：持续内存曲线、发热降频检测、报告图片导出、模型推荐与下载引导（后续版本再考虑）。
+1. **多轮热态与降频曲线**：连续跑分 5–10 轮，记录速度随温度/电量的衰减。
+2. **长上下文与内存曲线**：把 `n_ctx` 提到 2048/4096，观察 KV 占用与系统回收。
+3. **GPU 后端**：评估 Vulkan 后端在 Mali-G57 上的收益与兼容性。
+4. **机型数据库**：把实测结果回填建议引擎，形成「机型-配置-速度」样本。

@@ -6,6 +6,8 @@
 
 v0.2 起可以额外选一个本地 `.gguf` 文件，直接读出真实参数量、量化类型、层数与注意力头，把档位估算换成实测值，并算出这台机器能开多大上下文。
 
+v0.3 内置 **llama.cpp CPU 后端**：选好模型后可以跑一次真实的 prompt 处理 + 连续解码，得到 PP token/s、TG token/s、首 token 延迟与加载耗时。
+
 ## 解决什么问题
 
 MNN Chat 的官方说明里提到，应用主要在旗舰机上做过测试，低端设备可能直接跑不起来；MNN 仓库的 issue 中，crash 类约 **206 条**、memory 类约 **350 条**（关键词检索统计，2026-12）。很多用户是在下载完 1–2 GB 模型、导入之后才发现内存不够或 ABI 不匹配，流量和时间都已经花掉了。
@@ -59,11 +61,20 @@ DeviceFit 把判断提前：
 - 按 `2 × 层数 × KV 头数 × head_dim × 2 Byte` 计算每 token 的 KV cache，用可用内存的 60% 扣掉权重与 300 MB 运行时，反推本机最大上下文，并以文件原生上下文封顶；
 - 选好模型后，「模型规模 / 量化档位 / 上下文长度」三个结论与依据全部改用实测值，结论也会按「装不装得下」重新判定。
 
+### 真机跑分（v0.3）
+
+- 选中的模型会先复制到应用私有目录（`filesDir/models/`），native 层需要可 seek 的普通文件；
+- 通过 JNI 调用 llama.cpp C API，纯 CPU、`n_gpu_layers = 0`，上下文固定 512；
+- 固定 128 token 的英文语料做一次批量前向，测处理速度（PP token/s）与首 token 延迟；
+- 再用 greedy 采样连续解码 32 token，测生成速度（TG token/s）；
+- 线程数沿用建议引擎（0.5B 级别或小内存设备 2 线程，其余最多 4 线程）；
+- 结果页展示生成速度、处理速度、首 token、加载耗时与线程数，可重复跑分。
+
 ### 本版本明确不做
 
-- 不下载模型；
-- 不接入 MNN / llama.cpp 等推理引擎；
-- 不做真实 token/s 跑分。
+- 应用内不下载模型，模型需用户自行准备；
+- 不联网、不上传文件；
+- 只做 CPU 后端，不接 GPU / NPU，也不做多模型并发。
 
 ## 体检口径
 
@@ -92,9 +103,14 @@ DeviceFit/
 │       │   ├── DeviceInspector.kt       # 内存/CPU/GPU/存储/系统采集
 │       │   ├── CpuBenchmark.kt          # 多线程浮点基准
 │       │   ├── GgufParser.kt            # GGUF 头与张量目录解析
+│       │   ├── LlamaBenchmark.kt        # llama.cpp JNI 跑分封装
 │       │   ├── RecommendationEngine.kt  # 建议与依据
 │       │   ├── Models.kt                # 数据模型与格式化
 │       │   └── ui/theme/Theme.kt        # 轻量浅色主题
+│       ├── cpp/
+│       │   ├── CMakeLists.txt           # 静态链接 llama.cpp（仅 CPU）
+│       │   ├── llama_jni.cpp            # nativeBenchmark 实现
+│       │   └── llama.cpp/               # vendored llama.cpp 源码（MIT）
 │       ├── res/                         # 图标、颜色、主题
 │       └── test/java/com/devicefit/app/
 │           └── GgufParserTest.kt        # 合成 GGUF 的解析器单测
@@ -114,7 +130,10 @@ DeviceFit/
 
 - JDK 17
 - Android SDK：`platforms;android-34`、`build-tools;34.0.0`、`platform-tools`
+- NDK `26.1.10909125`、CMake `3.22.1`（首次构建需下载约 600 MB NDK）
 - 首次构建需要网络下载 Gradle 与 AndroidX 依赖
+
+> 注意：llama.cpp 的 ninja 构建对非 ASCII 工作目录不兼容（会报 `chdir ... No such file or directory`）。项目位于含中文的路径时，Gradle/Kotlin 部分可用 `android.overridePathCheck=true` 通过，但 native 构建需要把源码镜像到 ASCII 路径（如 `C:\devfit-build\DeviceFit`）后再执行 `gradlew assembleDebug`。
 
 ```bash
 # macOS / Linux
@@ -154,8 +173,8 @@ adb shell am start -n com.devicefit.app/.MainActivity
 
 ## 后续路线
 
-1. **真机跑分**：接入 llama.cpp / MNN 最小 demo，实测首 token 延迟与 token/s，把实测值反填到建议引擎，建立机型-配置-速度数据库。前置条件：安装 NDK 与 CMake、引入引擎源码、准备一个真实小模型文件。
-2. **可选增强**：连续对话内存曲线、发热降频监测、一键导出报告图片、模型推荐清单。
+1. **真机跑分（已完成，v0.3）**：内置 llama.cpp CPU 后端，实测 PP / TG token/s、首 token 与加载耗时。
+2. **可选增强**：多轮热态平均与发热降频曲线、更长上下文与持续对话内存曲线、Vulkan GPU 后端、把实测结果回填建议引擎形成机型-配置-速度数据库、一键导出报告图片。
 
 ## 验证记录（2026-12-10）
 
@@ -180,14 +199,34 @@ adb shell am start -n com.devicefit.app/.MainActivity
 - 说明：本轮只有合成的小文件，未用官方发布的大模型验证解析耗时与真实元数据完整度。
 - 工程位于含中文的目录，构建启用了 `android.overridePathCheck=true`；迁移到纯 ASCII 路径后可删除该行。
 
+### v0.3 真机跑分
+
+- 环境：NDK `26.1.10909125`、CMake `3.22.1`；llama.cpp 源码（gitee 镜像 master，MIT）vendored 到 `app/src/main/cpp/llama.cpp`，静态链接 arm64-v8a，`n_gpu_layers = 0`。
+- 构建：中文路径下 native 构建被 ninja 拒绝（`chdir ... No such file or directory`），改为在 ASCII 镜像目录 `C:\Users\YH\.cache\devfit-build\DeviceFit` 构建成功（Gradle 8.7 / AGP 8.5.2 / JDK 17）；首次 C++ 编译约 9 分钟，增量约 2 分钟，APK **15.19 MB**。
+- 模型：`Qwen/Qwen2.5-0.5B-Instruct-GGUF` 的 `qwen2.5-0.5b-instruct-q4_k_m.gguf`（491,400,032 B），`adb push` 到 `/sdcard/Download/` 后用系统文件选择器选中。注意该文件的元数据 `general.file_type = 15`（Q5_K_M），与文件名不一致；应用按元数据展示为 **Q5_K_M**、0.63B、权重 463 MB、24 层 / 14 头 / KV 头 2 / head_dim 64 / 原生上下文 32768，KV cache 12 MB 每 1K token，本机上限 32768。
+- 跑分（OPPO PHJ110，4 线程，纯 CPU，`PP 128 token / TG 32 token`）：
+
+  | 指标 | 结果 |
+  | --- | --- |
+  | 处理速度（PP） | **33.8 token/s** |
+  | 生成速度（TG） | **13.7 token/s** |
+  | 首 token 延迟 | **3785 ms** |
+  | 模型加载 | **0.75 s** |
+
+- 稳定性：安装返回 `Success`，选模型后自动复制到 `filesDir/models/`，跑分期间无崩溃，logcat 无 `FATAL` / `AndroidRuntime` 异常。截图见 [docs/screenshot_bench.png](docs/screenshot_bench.png)。
+- 说明：本轮为冷启动单次测量，未做多轮平均、热态复测与发热降频观察。
+
 ## 已知限制
 
 - 合成浮点基准更偏 ALU 吞吐，真实推理还受内存带宽、缓存与量化 kernel 实现影响；
 - 可用内存是瞬时快照，后台应用会显著改变结论；
 - 部分 ROM 限制 `/proc`、`/sys` 读取，主频等字段可能显示「未知」；
-- 权重体积与 KV cache 为量级估算，未读取模型文件（v0.2 选择 GGUF 后改为按文件实测，但 KV 统一按 FP16 计算，未考虑 Q8/Q4 KV 量化）；
+- 权重体积与 KV cache 在未选择模型时为量级估算；选择 GGUF 后按文件实测，但 KV 统一按 FP16 计算，未考虑 Q8/Q4 KV 量化；
 - 上下文上限里的「可用内存 60%」与「300 MB 运行时开销」是经验系数，不是推理引擎的实测值；
-- 本版本不验证模型能否真正加载与生成。
+- 跑分只覆盖 CPU 后端，`n_ctx = 512`、固定 128 + 32 token 的短序列；不代表长上下文或持续对话性能；
+- 跑分为单次冷启动结果，没有多轮平均、热态与发热降频对照；
+- 应用同一时间只保留一个模型副本，换模型会删除上一份；
+- 项目位于含中文的路径时，native 构建需要在 ASCII 路径下进行（见「构建与运行」）。
 
 ## 参考
 
