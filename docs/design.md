@@ -1,4 +1,4 @@
-# DeviceFit 设计说明（v0.3）
+# DeviceFit 设计说明（v0.4）
 
 ## 1. 目标与非目标
 
@@ -12,7 +12,7 @@
 
 ### 非目标
 
-- 应用内不下载模型；v0.3 接入 llama.cpp 做真实跑分，但仅限 CPU 后端与单模型单线程组。
+- 应用内不下载模型；v0.3 起接入 llama.cpp 做真实跑分，v0.4 升级为多轮热态测量与内存/温度采样，但仅限 CPU 后端与单模型单线程组。
 - 不做机型白名单或云端数据库。
 - 不承诺「一定能跑」，只给出启动配置与风险提示。
 
@@ -210,14 +210,14 @@ maxContext    = floor(kvBudget / kvPerToken / 256) × 256，再以 context_lengt
 
 模型规模、量化档两项直接展示文件实测值，不再走 4.2 / 4.3 的档位推断；线程规则沿用 4.4。
 
-## 6. 真机跑分（v0.3）
+## 6. 真机跑分（v0.4）
 
 ### 6.1 引擎集成
 
 - 选用 llama.cpp（MIT），源码 vendored 到 `app/src/main/cpp/llama.cpp`，通过 `add_subdirectory` 静态链接；
 - CMake 选项：`BUILD_SHARED_LIBS=OFF`、`LLAMA_BUILD_TESTS/TOOLS/EXAMPLES/SERVER/COMMON=OFF`、`LLAMA_CURL=OFF`、`GGML_OPENMP=OFF`、`GGML_NATIVE=OFF`；
 - 仅打包 `arm64-v8a`，JNI 库 `libdevicefit_llama.so` 链接 `llama` 与 `log`；
-- JNI 入口：`nativeBenchmark(path, threads, ppTokens, tgTokens) -> double[4]`，依次为 PP token/s、TG token/s、首 token 毫秒、加载毫秒；失败抛 `IOException`。
+- JNI 入口：`nativeBenchmark(path, threads, ppTokens, tgTokens, rounds) -> double[]`，布局为 `[loadMs, n_rounds, r1_pp, r1_tg, r1_ttft, r2_..., ...]`；`rounds` 在 native 侧夹到 1–10；失败抛 `IOException`。
 
 ### 6.2 模型文件路径
 
@@ -231,28 +231,45 @@ SAF 返回的 `content://` 流不可 seek，llama.cpp 需要普通文件：
 
 ### 6.3 跑分流程
 
+模型与词表、prompt token 只构建一次，之后连续跑 `rounds` 轮（默认 3，native 侧夹到 1–10）：
+
 ```
 llama_backend_init()
-model = llama_model_load_from_file(path, n_gpu_layers = 0)   // 记录 loadMs
-ctx   = llama_init_from_model(model, n_ctx=512, n_batch=128, n_threads=threads)
-tokens = tokenize(固定英文语料) 循环拼到 128 token
-prefill: llama_decode(128 token)                             // 记录 ttftMs
-PP = 128 / ttftMs
-sampler = greedy
-循环 32 次：sample → decode(1 token)                         // 记录 genMs
-TG = 32 / genMs
-释放 sampler / ctx / model / backend
+model  = llama_model_load_from_file(path, n_gpu_layers = 0)  // 仅一次，记录 loadMs
+tokens = tokenize(固定英文语料) 循环拼到 ppTokens            // 仅一次
+for (r in 1..rounds):
+    ctx = llama_init_from_model(model, n_ctx=512, n_batch=ppTokens, n_threads=threads)
+    prefill: llama_decode(ppTokens)                          // 记录 ttftMs
+    PP_r = ppTokens / ttftMs
+    sampler = greedy
+    循环 tgTokens 次：sample → decode(1 token)               // 记录 genMs
+    TG_r = tgTokens / genMs
+    释放 sampler / ctx                                        // 每轮重建 ctx，等价于清空 KV
+释放 model / backend
+返回 [loadMs, rounds, r1_pp, r1_tg, r1_ttft, ...]
 ```
 
+- 每轮重建 `llama_context` 而非复用：该 vendored 版本未提供 `llama_kv_cache_clear`，重建 ctx 在 n_ctx=512 下开销很小，同时保证各轮相互独立、KV 状态干净；
 - 线程数沿用 4.4 的规则（0.5B 级别或小内存设备 2 线程，其余最多 4）；
 - 上下文固定 512，保证 128 + 32 token 放得下，KV 开销可忽略；
-- greedy 采样保证结果可复现，不引入随机性。
+- greedy 采样保证结果可复现，不引入随机性；
+- Kotlin 层（`LlamaBenchmark`）基于返回的各轮值计算均值、标准差，以及首轮→末轮生成速度变化（`tgDropPct`，正值为变慢）；向后兼容字段 `ppTokPerSec / tgTokPerSec / ttftMs` 返回均值。
+
+### 6.3.1 内存与温度采样
+
+新增 `SystemProbe`，`DeviceFitViewModel.runBenchmark` 在调 native 前后各采一次 `SystemSample(rssMb, tempC)`，附到结果上：
+
+- **进程 RSS**：读 `/proc/self/status` 的 `VmRSS`（kB → MB），反映 native 加载模型后的常驻内存增量；
+- **设备温度**：遍历 `/sys/class/thermal` 下各 `thermal_zone*/temp`，取最大值（值 > 200 视为毫摄氏度，除以 1000），夹到 0–200°C；
+- 任一读取失败（文件不存在、无权限、ROM 限制）对应字段返回 `null`，界面显示「系统未暴露进程 RSS」/「系统未暴露温度传感器」，不阻断跑分；
+- 基线与峰值之差 `rssDeltaMb` / `tempDeltaC` 用来暴露长时间推理的内存增长与发热趋势。
 
 ### 6.4 口径与局限
 
-- 单次冷启动测量，未做多轮平均与热态复测；
+- 已做 3 轮热态均值、标准差与首轮→末轮对照，但轮数少、总时长约 10 秒，不足以暴露几十秒以上持续生成的深度降频；
 - 只覆盖 CPU 后端，不代表 Vulkan / NPU 性能；
 - 短序列（128 + 32 token）不代表长上下文与持续对话吞吐；
+- 温度依赖 `/sys/class/thermal`，部分 ROM（如 OPPO ColorOS）不向普通应用暴露可读 thermal zone，此时温度显示「不可用」；
 - 结果受后台占用、温度与调度影响，差异在 10%–20% 属正常波动。
 
 ## 7. 界面信息架构
@@ -265,7 +282,7 @@ TG = 32 / genMs
 4. CPU 算力：GFLOPS、档位、进度条、线程/迭代/耗时、单线程与扩展比；
 5. 建议配置：四张卡，每张包含「项目 + 值 + 依据」；
 6. 模型文件（可选）：未选择时是说明 + 「选择 GGUF 模型」按钮；选择后展示模型名、参数量、量化、层数/头数/原生上下文，以及 KV cache 每 1K token 开销与最大上下文；
-7. 真机跑分：未选模型时显示说明与禁用的按钮；复制中显示进度；跑分中显示进度条；完成后展示生成速度、处理速度、首 token、加载耗时与线程数，可重新跑分；
+7. 真机跑分：未选模型时显示说明与禁用的按钮；复制中显示进度；跑分中显示进度条；完成后展示 3 轮均值/波动、首轮→末轮变化、各轮明细、加载耗时与线程数，以及进程内存驻留与设备温度（读不到时显示「系统未暴露」），可重新跑分；
 8. 风险与瓶颈：项目符号列表；
 9. 说明、重新体检按钮、版本信息。
 
@@ -288,7 +305,7 @@ TG = 32 / genMs
 
 ## 10. 后续路线
 
-1. **多轮热态与降频曲线**：连续跑分 5–10 轮，记录速度随温度/电量的衰减。
+1. **多轮热态与降频曲线（v0.4 已做 3 轮均值与内存/温度采样）**：可扩展到 5–10 轮、串联更长生成，记录速度随温度/电量的衰减。
 2. **长上下文与内存曲线**：把 `n_ctx` 提到 2048/4096，观察 KV 占用与系统回收。
 3. **GPU 后端**：评估 Vulkan 后端在 Mali-G57 上的收益与兼容性。
 4. **机型数据库**：把实测结果回填建议引擎，形成「机型-配置-速度」样本。

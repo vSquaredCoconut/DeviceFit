@@ -364,7 +364,7 @@ private fun ResultScreen(
         }
         Spacer(Modifier.height(10.dp))
         Text(
-            text = "DeviceFit v0.3 · llama.cpp CPU · 无危险权限",
+            text = "DeviceFit v0.4 · llama.cpp CPU · 无危险权限",
             modifier = Modifier.fillMaxWidth(),
             fontSize = 10.5.sp,
             color = Muted,
@@ -385,7 +385,7 @@ private fun Header(profile: DeviceProfile) {
             Text("DeviceFit", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
             Text("端侧大模型设备体检", fontSize = 11.sp, color = Muted)
         }
-        Text("v0.3", fontSize = 11.sp, color = Muted)
+        Text("v0.4", fontSize = 11.sp, color = Muted)
     }
     Spacer(Modifier.height(14.dp))
     Text(
@@ -659,25 +659,68 @@ private fun BenchmarkSection(
                 }
                 else -> {
                     if (bench != null) {
+                        val tgDrop = bench.tgDropPct
+                        val tgDetail = buildString {
+                            append("${bench.rounds.size} 轮均值 · ${bench.threads} 线程 · 纯 CPU")
+                            if (tgDrop != null) {
+                                append("｜首轮 ")
+                                append(Format.decimal(bench.tgFirst ?: 0.0, 1))
+                                append(" → 末轮 ")
+                                append(Format.decimal(bench.tgLast ?: 0.0, 1))
+                                append("（")
+                                append(if (tgDrop >= 0) "降 " else "升 ")
+                                append(Format.decimal(kotlin.math.abs(tgDrop), 1))
+                                append("%）")
+                            }
+                        }
                         MetricRow(
                             label = "生成速度",
                             value = "${Format.decimal(bench.tgTokPerSec, 1)} token/s",
-                            detail = "连续解码 ${bench.tgTokens} token · ${bench.threads} 线程 · 纯 CPU"
+                            detail = tgDetail
                         )
                         MetricRow(
                             label = "处理速度",
                             value = "${Format.decimal(bench.ppTokPerSec, 1)} token/s",
-                            detail = "prompt ${bench.ppTokens} token 一次性前向"
+                            detail = "prompt ${bench.ppTokens} token 前向 · 波动 ±${Format.decimal(bench.ppStd, 1)}"
                         )
                         MetricRow(
                             label = "首 token",
                             value = "${Format.decimal(bench.ttftMs, 0)} ms",
-                            detail = "从开始处理 prompt 到产出第一个 token"
+                            detail = "均值 · 波动 ±${Format.decimal(bench.ttftStd, 0)} ms"
                         )
+                        RoundList(bench = bench)
                         MetricRow(
                             label = "加载耗时",
                             value = "${Format.decimal(bench.loadMs / 1000.0, 2)} s",
-                            detail = "mmap 读取 GGUF 权重并初始化上下文",
+                            detail = "mmap 读取权重（仅首轮），后续轮次复用模型"
+                        )
+                        MetricRow(
+                            label = "内存驻留",
+                            value = bench.rssPeakMb?.let { "${Format.decimal(it, 0)} MB" } ?: "不可用",
+                            detail = buildString {
+                                val base = bench.rssBaselineMb
+                                val delta = bench.rssDeltaMb
+                                when {
+                                    base != null && delta != null ->
+                                        append("基线 ${Format.decimal(base, 0)} MB，增量 ${if (delta >= 0) "+" else ""}${Format.decimal(delta, 0)} MB")
+                                    base != null -> append("基线 ${Format.decimal(base, 0)} MB")
+                                    else -> append("系统未暴露进程 RSS")
+                                }
+                            }
+                        )
+                        MetricRow(
+                            label = "设备温度",
+                            value = bench.tempPeakC?.let { "${Format.decimal(it, 1)}°C" } ?: "不可用",
+                            detail = buildString {
+                                val base = bench.tempBaselineC
+                                val delta = bench.tempDeltaC
+                                when {
+                                    base != null && delta != null ->
+                                        append("基线 ${Format.decimal(base, 1)}°C，变化 ${if (delta >= 0) "+" else ""}${Format.decimal(delta, 1)}°C")
+                                    base != null -> append("基线 ${Format.decimal(base, 1)}°C")
+                                    else -> append("系统未暴露温度传感器")
+                                }
+                            },
                             last = true
                         )
                     } else if (!running) {
@@ -741,6 +784,28 @@ private fun BenchmarkSection(
             }
         }
     }
+}
+
+@Composable
+private fun RoundList(bench: LlamaBenchResult) {
+    Spacer(Modifier.height(6.dp))
+    Text(
+        text = "各轮明细",
+        fontSize = 11.sp,
+        fontWeight = FontWeight.SemiBold,
+        color = Ink
+    )
+    Spacer(Modifier.height(4.dp))
+    bench.rounds.forEach { round ->
+        Text(
+            text = "R${round.index}  生成 ${Format.decimal(round.tgTokPerSec, 1)} · " +
+                "处理 ${Format.decimal(round.ppTokPerSec, 1)} · " +
+                "首 token ${Format.decimal(round.ttftMs, 0)} ms",
+            fontSize = 11.sp,
+            color = Muted
+        )
+    }
+    Spacer(Modifier.height(4.dp))
 }
 
 @Composable

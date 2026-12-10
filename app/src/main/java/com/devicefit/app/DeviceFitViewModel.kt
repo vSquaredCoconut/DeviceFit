@@ -164,10 +164,18 @@ class DeviceFitViewModel(application: Application) : AndroidViewModel(applicatio
         benchJob = viewModelScope.launch {
             state = state.copy(benchRunning = true, benchError = null)
             try {
+                val baseline = withContext(Dispatchers.IO) { SystemProbe.sample() }
                 val threads = RecommendationEngine.threadsFor(profile, model)
-                val result = withContext(Dispatchers.Default) {
+                val raw = withContext(Dispatchers.Default) {
                     LlamaBenchmark.run(path, threads)
                 }
+                val peak = withContext(Dispatchers.IO) { SystemProbe.sample() }
+                val result = raw.copy(
+                    rssBaselineMb = baseline.rssMb,
+                    rssPeakMb = peak.rssMb ?: baseline.rssMb,
+                    tempBaselineC = baseline.tempC,
+                    tempPeakC = peak.tempC ?: baseline.tempC
+                )
                 state = state.copy(benchRunning = false, bench = result, benchError = null)
             } catch (cancelled: CancellationException) {
                 throw cancelled

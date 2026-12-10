@@ -167,7 +167,7 @@ object RecommendationEngine {
             bottlenecks += "系统将该机标记为低内存设备（low-RAM），后台进程更容易被回收。"
         }
         if (bottlenecks.isEmpty()) {
-            bottlenecks += "未发现硬性短板；建议实测首 token 延迟，以及连续对话 10 轮后的内存变化。"
+            bottlenecks += "未发现硬性短板；已做多轮跑分与内存采样，建议再观察长时间连续生成（>1000 token）的温度与降频。"
         }
 
         return Recommendation(
@@ -352,7 +352,7 @@ object RecommendationEngine {
             bottlenecks += "仅 32 位 ABI，主流端侧推理引擎通常只提供 64 位库。"
         }
         if (bottlenecks.isEmpty()) {
-            bottlenecks += "未发现硬性短板；建议实测首 token 延迟，以及连续对话 10 轮后的内存变化。"
+            bottlenecks += "未发现硬性短板；已做多轮跑分与内存采样，建议再观察长时间连续生成（>1000 token）的温度与降频。"
         }
 
         return Recommendation(

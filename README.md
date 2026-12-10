@@ -8,6 +8,8 @@ v0.2 起可以额外选一个本地 `.gguf` 文件，直接读出真实参数量
 
 v0.3 内置 **llama.cpp CPU 后端**：选好模型后可以跑一次真实的 prompt 处理 + 连续解码，得到 PP token/s、TG token/s、首 token 延迟与加载耗时。
 
+v0.4 把跑分升级为 **多轮热态测量 + 内存/温度采样**：模型只加载一次，连续跑 3 轮 PP128 / TG32，输出每轮数值与均值、波动，并在跑分前后采样进程 RSS 与设备温度，用来观察降频与内存增长。
+
 ## 解决什么问题
 
 MNN Chat 的官方说明里提到，应用主要在旗舰机上做过测试，低端设备可能直接跑不起来；MNN 仓库的 issue 中，crash 类约 **206 条**、memory 类约 **350 条**（关键词检索统计，2026-12）。很多用户是在下载完 1–2 GB 模型、导入之后才发现内存不够或 ABI 不匹配，流量和时间都已经花掉了。
@@ -174,7 +176,8 @@ adb shell am start -n com.devicefit.app/.MainActivity
 ## 后续路线
 
 1. **真机跑分（已完成，v0.3）**：内置 llama.cpp CPU 后端，实测 PP / TG token/s、首 token 与加载耗时。
-2. **可选增强**：多轮热态平均与发热降频曲线、更长上下文与持续对话内存曲线、Vulkan GPU 后端、把实测结果回填建议引擎形成机型-配置-速度数据库、一键导出报告图片。
+2. **多轮热态平均与内存/温度采样（已完成，v0.4）**：模型加载一次后连续跑 3 轮，输出均值/波动与首轮→末轮衰减，采样进程 RSS 与设备温度。
+3. **可选增强**：更长上下文与持续对话内存曲线、Vulkan GPU 后端、把实测结果回填建议引擎形成机型-配置-速度数据库、一键导出报告图片。
 
 ## 验证记录（2026-12-10）
 
@@ -216,6 +219,27 @@ adb shell am start -n com.devicefit.app/.MainActivity
 - 稳定性：安装返回 `Success`，选模型后自动复制到 `filesDir/models/`，跑分期间无崩溃，logcat 无 `FATAL` / `AndroidRuntime` 异常。截图见 [docs/screenshot_bench.png](docs/screenshot_bench.png)。
 - 说明：本轮为冷启动单次测量，未做多轮平均、热态复测与发热降频观察。
 
+### v0.4 多轮跑分与内存采样
+
+- 改动：`nativeBenchmark` 增加 `rounds` 参数，模型与词表、prompt token 只构建一次；每轮重建 `llama_context`（n_ctx=512）后 prefill 128 + greedy 解码 32 token，返回各轮 PP / TG / 首 token 与加载耗时；Kotlin 层算均值、标准差与首轮→末轮变化。
+- 系统采样：新增 `SystemProbe`，跑分前后各采一次——进程 RSS 读 `/proc/self/status` 的 `VmRSS`，设备温度取 `/sys/class/thermal` 下各 thermal_zone `temp` 的最大值；读不到就显示「系统未暴露」，不影响跑分。
+- 构建：ASCII 镜像增量构建成功，单元测试通过；APK 约 16.1 MB，覆盖安装 `Success`，logcat 无 `FATAL` / `AndroidRuntime`。
+- 跑分（OPPO PHJ110，4 线程，纯 CPU，PP 128 / TG 32，3 轮）：
+
+  | 指标 | 结果 |
+  | --- | --- |
+  | 生成速度（TG）均值 | **13.9 token/s**（首轮 14.0 → 末轮 13.5，降 4.0%） |
+  | 处理速度（PP）均值 | **34.2 token/s**（波动 ±0.2） |
+  | 首 token 均值 | **3739 ms**（波动 ±17 ms） |
+  | R1 / R2 / R3 生成 | 14.0 / 14.1 / 13.5 token/s |
+  | R1 / R2 / R3 处理 | 34.0 / 34.3 / 34.4 token/s |
+  | R1 / R2 / R3 首 token | 3763 / 3731 / 3724 ms |
+  | 模型加载 | **1.00 s**（仅首轮，mmap） |
+  | 内存驻留 | 峰值 **405 MB**，基线 189 MB，增量 **+216 MB** |
+  | 设备温度 | 不可用（OPPO ColorOS 不向普通应用暴露可读 thermal zone） |
+
+- 截图见 [docs/screenshot_bench4.png](docs/screenshot_bench4.png)。
+
 ## 已知限制
 
 - 合成浮点基准更偏 ALU 吞吐，真实推理还受内存带宽、缓存与量化 kernel 实现影响；
@@ -224,7 +248,7 @@ adb shell am start -n com.devicefit.app/.MainActivity
 - 权重体积与 KV cache 在未选择模型时为量级估算；选择 GGUF 后按文件实测，但 KV 统一按 FP16 计算，未考虑 Q8/Q4 KV 量化；
 - 上下文上限里的「可用内存 60%」与「300 MB 运行时开销」是经验系数，不是推理引擎的实测值；
 - 跑分只覆盖 CPU 后端，`n_ctx = 512`、固定 128 + 32 token 的短序列；不代表长上下文或持续对话性能；
-- 跑分为单次冷启动结果，没有多轮平均、热态与发热降频对照；
+- 跑分已覆盖 3 轮热态均值、波动与内存/温度采样，但序列仍短（128 + 32 token）、仅限 CPU；温度传感器在部分 ROM（如 OPPO ColorOS）不向普通应用暴露，此时温度显示「不可用」；
 - 应用同一时间只保留一个模型副本，换模型会删除上一份；
 - 项目位于含中文的路径时，native 构建需要在 ASCII 路径下进行（见「构建与运行」）。
 
