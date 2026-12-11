@@ -449,7 +449,7 @@ private fun ResultScreen(
         }
         Spacer(Modifier.height(10.dp))
         Text(
-            text = "DeviceFit v0.7 · llama.cpp CPU · 无危险权限",
+            text = "DeviceFit v0.8 · llama.cpp CPU · 无危险权限",
             modifier = Modifier.fillMaxWidth(),
             fontSize = 10.5.sp,
             color = Muted,
@@ -470,7 +470,7 @@ private fun Header(profile: DeviceProfile) {
             Text("DeviceFit", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
             Text("端侧大模型设备体检", fontSize = 11.sp, color = Muted)
         }
-        Text("v0.7", fontSize = 11.sp, color = Muted)
+        Text("v0.8", fontSize = 11.sp, color = Muted)
     }
     Spacer(Modifier.height(14.dp))
     Text(

@@ -1,4 +1,4 @@
-# DeviceFit 设计说明（v0.7）
+# DeviceFit 设计说明（v0.8）
 
 ## 1. 目标与非目标
 
@@ -348,5 +348,33 @@ prefill: llama_decode(128 token)                             // 记录 ttftMs
 
 1. **多轮热态与降频曲线（v0.4 已做 3 轮均值与内存/温度采样）**：可扩展到 5–10 轮、串联更长生成，记录速度随温度/电量的衰减。
 2. **长上下文与内存曲线（v0.5 已做 2048 上下文 / 256 token 分段与 RSS 采样）**：可继续提到 4096 / 8192，观察 KV 占用与系统回收。
-3. **GPU 后端**：评估 Vulkan 后端在 Mali-G57 上的收益与兼容性。
+3. **GPU 后端（v0.8 已评估，不启用）**：结论见 §11；构建链路缺 Vulkan SDK/SPIRV-Headers/宿主编译器，且低端 GPU 收益不确定。
 4. **机型数据库（v0.7 已做本机历史与建议回填）**：当前以模型文件名为键保存最近 20 条记录，用于本机速度回填；跨机型汇总与统计留作后续。
+
+## 11. GPU / Vulkan 后端评估（v0.8）
+
+v0.3 起内置 llama.cpp 但只启用 CPU 后端（`n_gpu_layers = 0`）。v0.8 评估是否启用 vendored llama.cpp 的 Vulkan 后端（`ggml-vulkan`），结论是**当前不启用**，理由如下。
+
+### 11.1 构建链路阻塞
+
+`ggml/src/ggml-vulkan/CMakeLists.txt` 的构建依赖：
+
+- `find_package(Vulkan COMPONENTS glslc REQUIRED)`：需要 CMake `FindVulkan` 能定位的 Vulkan SDK 与 `glslc` 着色器编译器。本机 NDK `26.1.10909125` 在 `shader-tools/windows-x86_64/glslc.exe` 确实自带了 glslc，但 `FindVulkan` 默认只查 `VULKAN_SDK` 环境变量与注册表/标准安装路径，不会扫描 NDK 目录；并且交叉编译 Android 时它寻找的是**宿主机**上的 Vulkan 开发包，而非目标机的 `libvulkan.so`，定位逻辑本身不匹配。
+- `find_package(SPIRV-Headers CONFIG REQUIRED)`：需要 SPIRV-Headers 的 CMake 配置包（`SPIRV-HeadersConfig.cmake`）。NDK 不提供该包，全机（`C:\Users\YH\.cache\devfit-tools` 下）也不存在，需额外拉取 KhronosGroup/SPIRV-Headers 并暴露其 CMake 配置。
+- 交叉编译需要宿主编译器：`ggml-vulkan` 用 `ExternalProject_Add` 构建一个**宿主机**工具 `vulkan-shaders-gen`，在构建期调用 `glslc` 把 `.comp` 着色器编译成 SPIR-V 并生成头文件。`detect_host_compiler()` 要求宿主机上有 `cl` / `gcc` / `clang` / `clang++`；本机 PATH 上这些均未找到，而 NDK 的 `clang.exe` 是面向 Android 三元组的交叉编译器，用它产出的 `vulkan-shaders-gen` 会是 Android ELF，无法在 Windows 宿主机上执行，构建会在运行生成工具这一步失败。
+
+要打通需要：安装 Vulkan SDK（或显式把 NDK 的 shader-tools 暴露给 `FindVulkan`）、拉取 SPIRV-Headers 并提供其 CMake 配置、配备一套 Windows 宿主编译器（MSVC 或原生 clang）来构建 shader 生成工具。这会让构建环境从「JDK + Android SDK + NDK」膨胀为「+ Vulkan SDK + SPIRV-Headers + 宿主 C++ 工具链」，且这些依赖在 CI 与国内镜像环境下都不稳定，与项目「轻量、易构建」的定位冲突，故不纳入本项目。
+
+### 11.2 收益不确定
+
+即便构建打通，目标设备（OPPO PHJ110，Mali-G57 MC2，Vulkan 1.1 level 1）只是一颗 2 执行单元的入门 GPU：
+
+- CPU 已能跑到 13.4–13.9 token/s（0.63B Q5_K_M，4 线程），对这一档次模型已属可用；
+- Mali-G57 的 FP16 算力有限，Vulkan 推理还要把权重与激活在系统内存与显存之间搬运，小模型下搬运开销可能抵消甚至超过 GPU 计算收益；
+- `n_gpu_layers` 部分卸载需要 CPU↔GPU 协同调度，低端 SoC 上常见「开了 GPU 反而更慢」。
+
+因此对「低端设备能不能跑、该选什么配置」这一核心问题，CPU 实测已能给出稳定、可复现的答案，Vulkan 后端的投入产出比不高。
+
+### 11.3 应用内现状
+
+`DeviceInspector` 已采集 GPU 渲染器、GLES 版本与 Vulkan 版本 / level（本机显示「Vulkan 1.1（level 1）」），并在「风险与瓶颈」中提示不支持 Vulkan 的设备只能 CPU 推理。这部分信息继续保留，作为判断设备图形能力的参考，但不接入实际推理。

@@ -16,6 +16,8 @@ v0.6 增加 **报告图片导出**：把设备信息、结论、建议、模型�
 
 v0.7 增加 **本机历史跑分**：每次短跑分或长序列测试结束后，把时间、机型、模型、量化、线程与速度写入本机偏好设置；结果页展示最近 5 条，并把实测生成速度回填到「风险与瓶颈」，替换掉纯估算的通用提示。
 
+v0.8 完成 **GPU / Vulkan 后端评估**：核实了启用 vendored llama.cpp Vulkan 后端所需的构建依赖与目标设备收益，结论是当前不启用（详见 [docs/design.md §11](docs/design.md#11-gpu--vulkan-后端评估v08)），项目路线图至此收尾。
+
 ## 解决什么问题
 
 MNN Chat 的官方说明里提到，应用主要在旗舰机上做过测试，低端设备可能直接跑不起来；MNN 仓库的 issue 中，crash 类约 **206 条**、memory 类约 **350 条**（关键词检索统计，2026-12）。很多用户是在下载完 1–2 GB 模型、导入之后才发现内存不够或 ABI 不匹配，流量和时间都已经花掉了。
@@ -100,11 +102,21 @@ DeviceFit 把判断提前：
 - 同一模型有实测记录时，建议引擎把「未发现硬性短板」的通用提示替换为「本机实测生成 X token/s」并给出针对性建议（低于 2 token/s 建议压缩上下文或降量化，2–5 token/s 适合短问答，5 以上可用于多轮对话）；
 - 应用重启后历史仍可读取；重新选择同一模型时会立即用历史记录回填建议，不必重跑。
 
+### GPU / Vulkan 评估结论（v0.8）
+
+v0.3 起内置 llama.cpp 但只启用 CPU 后端（`n_gpu_layers = 0`）。v0.8 评估是否启用 `ggml-vulkan`，结论为**不启用**，原因：
+
+- **构建链路阻塞**：`ggml-vulkan` 的 CMake 要求 `find_package(Vulkan COMPONENTS glslc REQUIRED)` 与 `find_package(SPIRV-Headers CONFIG REQUIRED)`，并在交叉编译时用宿主编译器构建 `vulkan-shaders-gen` 工具。本机 NDK 虽自带 `shader-tools/windows-x86_64/glslc.exe`，但 CMake `FindVulkan` 不会自动定位到 NDK；`SPIRV-HeadersConfig.cmake` 全机不存在；PATH 上也没有 `cl`/`gcc`/`clang` 宿主编译器（NDK 的 clang 面向 Android 三元组，产出的生成工具无法在 Windows 上运行）。打通需额外安装 Vulkan SDK、拉取 SPIRV-Headers、配备宿主 C++ 工具链，构建环境会显著膨胀。
+- **收益不确定**：目标设备 Mali-G57 MC2 仅 2 执行单元，CPU 已达 13.4–13.9 token/s，小模型下 GPU 搬运开销可能抵消计算收益，低端 SoC 上常见「开 GPU 反而更慢」。
+- 应用仍采集并展示 GPU 渲染器 / GLES / Vulkan 版本（如本机「Vulkan 1.1 level 1」），作为设备图形能力参考，但不接入推理。
+
+详细分析见 [docs/design.md §11](docs/design.md#11-gpu--vulkan-后端评估v08)。
+
 ### 本版本明确不做
 
 - 应用内不下载模型，模型需用户自行准备；
 - 不联网、不上传文件；
-- 只做 CPU 后端，不接 GPU / NPU，也不做多模型并发。
+- 只做 CPU 后端；GPU / Vulkan 后端已在 v0.8 评估（构建依赖与低端 GPU 收益均不达标，结论不启用，见 [docs/design.md §11](docs/design.md#11-gpu--vulkan-后端评估v08)），不接 NPU，也不做多模型并发。
 
 ## 体检口径
 
@@ -211,7 +223,8 @@ adb shell am start -n com.devicefit.app/.MainActivity
 3. **长序列压力测试（已完成，v0.5）**：2048 上下文 + 256 token 连续生成，输出 4 段分段速度与内存走势。
 4. **报告图片导出（已完成，v0.6）**：一键生成长图并通过系统分享面板导出。
 5. **本机历史跑分与建议回填（已完成，v0.7）**：持久化最近 20 条跑分，展示最近 5 条，并用实测速度替换通用瓶颈提示。
-6. **可选增强**：更长上下文（4096/8192）与持续对话内存曲线、Vulkan GPU 后端评估。
+6. **GPU / Vulkan 后端评估（已完成，v0.8）**：核实构建依赖与目标设备收益，结论不启用；项目路线图收尾。
+7. **可选增强（未排期）**：更长上下文（4096/8192）与分钟级持续对话内存曲线、跨机型实测数据汇总。
 
 ## 验证记录（2026-12-10）
 
@@ -309,6 +322,16 @@ adb shell am start -n com.devicefit.app/.MainActivity
   - `am force-stop` 后重新启动，历史记录仍能读出，证明持久化生效；重新选择同一模型后建议立即回填，无需重跑。
 - 截图见 [docs/screenshot_history.png](docs/screenshot_history.png)。
 
+### v0.8 GPU / Vulkan 后端评估（文档收尾）
+
+- 改动：无代码 / UI 变更；版本号升至 0.8.0，README 与 [docs/design.md](docs/design.md) 新增 §11 评估结论，把路线图中的「GPU 后端」标记为已评估、不启用。
+- 评估依据（只读核查，未尝试 Vulkan 构建）：
+  - `ggml-vulkan/CMakeLists.txt` 依赖 `find_package(Vulkan COMPONENTS glslc REQUIRED)` 与 `find_package(SPIRV-Headers CONFIG REQUIRED)`；本机 NDK 26.1 的 `shader-tools/windows-x86_64/` 有 `glslc.exe`，但 CMake `FindVulkan` 默认不扫描 NDK，`SPIRV-HeadersConfig.cmake` 全机不存在；
+  - 交叉编译还需宿主编译器构建 `vulkan-shaders-gen`，本机 PATH 上无 `cl`/`gcc`/`clang`，NDK clang 面向 Android 三元组无法产出可在 Windows 运行的宿主工具；
+  - 目标设备 Mali-G57 MC2（Vulkan 1.1 level 1，2 执行单元）CPU 已达 13.4–13.9 token/s，GPU 收益不确定。
+- 构建：ASCII 镜像构建成功（`testDebugUnitTest` 通过），APK 约 16.0 MB，覆盖安装 `Success`，启动后页脚显示 `DeviceFit v0.8`，logcat 无 `FATAL` / `AndroidRuntime`。
+- 至此 v0.1–v0.8 路线图全部完成。
+
 ## 已知限制
 
 - 合成浮点基准更偏 ALU 吞吐，真实推理还受内存带宽、缓存与量化 kernel 实现影响；
@@ -317,6 +340,7 @@ adb shell am start -n com.devicefit.app/.MainActivity
 - 权重体积与 KV cache 在未选择模型时为量级估算；选择 GGUF 后按文件实测，但 KV 统一按 FP16 计算，未考虑 Q8/Q4 KV 量化；
 - 上下文上限里的「可用内存 60%」与「300 MB 运行时开销」是经验系数，不是推理引擎的实测值；
 - 跑分只覆盖 CPU 后端，`n_ctx = 512`、固定 128 + 32 token 的短序列；不代表长上下文或持续对话性能；
+- Vulkan GPU 后端经 v0.8 评估后不启用（构建依赖与低端 GPU 收益不达标），推理与跑分仅限 CPU；
 - 跑分已覆盖 3 轮热态均值、波动与内存/温度采样，v0.5 的长序列测试进一步覆盖 2048 上下文 / 256 token 连续生成，但整体仍是短时测量，未覆盖 4096 以上上下文与分钟级对话；仅限 CPU；温度传感器在部分 ROM（如 OPPO ColorOS）不向普通应用暴露，此时温度显示「不可用」；
 - 应用同一时间只保留一个模型副本，换模型会删除上一份；
 - 历史跑分只记录最近 20 条，且以模型文件名为匹配键；改名或换文件后旧记录不会自动关联，也不做跨机型对比统计；
