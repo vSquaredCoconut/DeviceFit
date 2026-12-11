@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -89,6 +90,7 @@ fun DeviceFitApp(viewModel: DeviceFitViewModel = viewModel()) {
                     longRunning = state.longRunning,
                     longRun = state.longRun,
                     longError = state.longError,
+                    history = state.history,
                     onRerun = viewModel::runCheck,
                     onPickModel = { modelPicker.launch(arrayOf("*/*")) },
                     onRunBenchmark = viewModel::runBenchmark,
@@ -191,6 +193,7 @@ private fun ResultScreen(
     longRunning: Boolean,
     longRun: LongRunResult?,
     longError: String?,
+    history: List<BenchmarkRecord>,
     onRerun: () -> Unit,
     onPickModel: () -> Unit,
     onRunBenchmark: () -> Unit,
@@ -346,6 +349,9 @@ private fun ResultScreen(
             onRun = onRunLongBenchmark
         )
 
+        SectionTitle("本机历史跑分")
+        HistorySection(history = history)
+
         if (recommendation.bottlenecks.isNotEmpty()) {
             SectionTitle("风险与瓶颈")
             Panel {
@@ -443,7 +449,7 @@ private fun ResultScreen(
         }
         Spacer(Modifier.height(10.dp))
         Text(
-            text = "DeviceFit v0.6 · llama.cpp CPU · 无危险权限",
+            text = "DeviceFit v0.7 · llama.cpp CPU · 无危险权限",
             modifier = Modifier.fillMaxWidth(),
             fontSize = 10.5.sp,
             color = Muted,
@@ -464,7 +470,7 @@ private fun Header(profile: DeviceProfile) {
             Text("DeviceFit", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
             Text("端侧大模型设备体检", fontSize = 11.sp, color = Muted)
         }
-        Text("v0.6", fontSize = 11.sp, color = Muted)
+        Text("v0.7", fontSize = 11.sp, color = Muted)
     }
     Spacer(Modifier.height(14.dp))
     Text(
@@ -1017,6 +1023,78 @@ private fun LongRunSection(
 }
 
 @Composable
+private fun HistorySection(history: List<BenchmarkRecord>) {
+    val recent = BenchmarkHistory.recent(history)
+    Panel {
+        Column(modifier = Modifier.padding(vertical = 10.dp)) {
+            if (recent.isEmpty()) {
+                Text(
+                    text = "还没有历史记录。完成一次真机跑分或长序列测试后，结果会自动保存在本机" +
+                        "（最多 20 条），并用于回填「风险与瓶颈」中的实测建议。",
+                    fontSize = 12.sp,
+                    lineHeight = 18.sp,
+                    color = Color(0xFF4B5563)
+                )
+            } else {
+                recent.forEachIndexed { index, record ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "${formatHistoryTime(record.timestamp)} · " +
+                                    record.modelLabel,
+                                fontSize = 12.sp,
+                                lineHeight = 17.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = Ink,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = buildString {
+                                    append("${record.quant} · ${record.threads} 线程")
+                                    if (record.longTgTokPerSec != null) {
+                                        append(" · 长序列 ")
+                                        append(Format.decimal(record.tgTokPerSec, 1))
+                                        record.ctxSize?.let { append("（$it 上下文）") }
+                                    }
+                                    append(" · 首 token ")
+                                    append(Format.decimal(record.ttftMs, 0))
+                                    append(" ms")
+                                },
+                                fontSize = 11.sp,
+                                lineHeight = 16.sp,
+                                color = Muted
+                            )
+                        }
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            text = "${Format.decimal(record.displayTg, 1)} tok/s",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Teal
+                        )
+                    }
+                    if (index != recent.lastIndex) {
+                        HorizontalDivider(color = Line, thickness = 1.dp)
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = "仅保存在本机偏好设置中，最新 5 条展示、最多保留 20 条。",
+                    fontSize = 10.5.sp,
+                    color = Muted
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun RoundList(bench: LlamaBenchResult) {
     Spacer(Modifier.height(6.dp))
     Text(
@@ -1136,3 +1214,6 @@ private fun vulkanLabel(gpu: GpuInfo): String = when {
 
 private fun formatTime(millis: Long): String =
     SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date(millis))
+
+private fun formatHistoryTime(millis: Long): String =
+    SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(Date(millis))

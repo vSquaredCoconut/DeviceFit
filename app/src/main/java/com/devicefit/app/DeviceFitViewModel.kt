@@ -35,12 +35,15 @@ data class UiState(
     val longRunning: Boolean = false,
     val longRun: LongRunResult? = null,
     val longError: String? = null,
+    val history: List<BenchmarkRecord> = emptyList(),
     val error: String? = null
 )
 
 class DeviceFitViewModel(application: Application) : AndroidViewModel(application) {
 
-    var state by mutableStateOf(UiState(Phase.INSPECTING))
+    var state by mutableStateOf(
+        UiState(Phase.INSPECTING, history = BenchmarkHistory.load(application))
+    )
         private set
 
     private var checkJob: Job? = null
@@ -60,13 +63,15 @@ class DeviceFitViewModel(application: Application) : AndroidViewModel(applicatio
         val loadedPath = state.modelPath
         val loadedBench = state.bench
         val loadedLong = state.longRun
+        val loadedHistory = state.history
         checkJob = viewModelScope.launch {
             state = UiState(
                 Phase.INSPECTING,
                 model = loadedModel,
                 modelPath = loadedPath,
                 bench = loadedBench,
-                longRun = loadedLong
+                longRun = loadedLong,
+                history = loadedHistory
             )
             try {
                 val profile = DeviceInspector(getApplication()).inspect()
@@ -76,7 +81,8 @@ class DeviceFitViewModel(application: Application) : AndroidViewModel(applicatio
                     model = loadedModel,
                     modelPath = loadedPath,
                     bench = loadedBench,
-                    longRun = loadedLong
+                    longRun = loadedLong,
+                    history = loadedHistory
                 )
 
                 val benchmark = CpuBenchmark().run(profile.cpuCores)
@@ -89,11 +95,16 @@ class DeviceFitViewModel(application: Application) : AndroidViewModel(applicatio
                     phase = Phase.DONE,
                     profile = profile,
                     benchmark = benchmark,
-                    recommendation = recommendation,
+                    recommendation = if (loadedModel != null) {
+                        RecommendationEngine.withMeasured(
+                            recommendation, loadedHistory, loadedModel.fileName
+                        )
+                    } else recommendation,
                     model = loadedModel,
                     modelPath = loadedPath,
                     bench = loadedBench,
-                    longRun = loadedLong
+                    longRun = loadedLong,
+                    history = loadedHistory
                 )
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -104,7 +115,8 @@ class DeviceFitViewModel(application: Application) : AndroidViewModel(applicatio
                     model = loadedModel,
                     modelPath = loadedPath,
                     bench = loadedBench,
-                    longRun = loadedLong
+                    longRun = loadedLong,
+                    history = loadedHistory
                 )
             }
         }
@@ -153,8 +165,12 @@ class DeviceFitViewModel(application: Application) : AndroidViewModel(applicatio
                     copying = false,
                     copyProgress = null,
                     modelError = null,
-                    recommendation = RecommendationEngine.evaluateForModel(
-                        currentProfile, currentBenchmark, info
+                    recommendation = RecommendationEngine.withMeasured(
+                        RecommendationEngine.evaluateForModel(
+                            currentProfile, currentBenchmark, info
+                        ),
+                        state.history,
+                        info.fileName
                     )
                 )
             } catch (cancelled: CancellationException) {
@@ -190,7 +206,30 @@ class DeviceFitViewModel(application: Application) : AndroidViewModel(applicatio
                     tempBaselineC = baseline.tempC,
                     tempPeakC = peak.tempC ?: baseline.tempC
                 )
-                state = state.copy(benchRunning = false, bench = result, benchError = null)
+                val records = withContext(Dispatchers.IO) {
+                    BenchmarkHistory.append(
+                        getApplication(),
+                        BenchmarkRecord(
+                            timestamp = System.currentTimeMillis(),
+                            device = "${profile.manufacturer} ${profile.model}",
+                            modelLabel = model.fileName,
+                            quant = model.quantLabel,
+                            threads = threads,
+                            tgTokPerSec = result.tgMean,
+                            ppTokPerSec = result.ppMean,
+                            ttftMs = result.ttftMean
+                        )
+                    )
+                }
+                state = state.copy(
+                    benchRunning = false,
+                    bench = result,
+                    benchError = null,
+                    history = records,
+                    recommendation = state.recommendation?.let {
+                        RecommendationEngine.withMeasured(it, records, model.fileName)
+                    } ?: state.recommendation
+                )
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Throwable) {
@@ -225,7 +264,32 @@ class DeviceFitViewModel(application: Application) : AndroidViewModel(applicatio
                     tempBaselineC = baseline.tempC,
                     tempPeakC = peak.tempC ?: baseline.tempC
                 )
-                state = state.copy(longRunning = false, longRun = result, longError = null)
+                val records = withContext(Dispatchers.IO) {
+                    BenchmarkHistory.append(
+                        getApplication(),
+                        BenchmarkRecord(
+                            timestamp = System.currentTimeMillis(),
+                            device = "${profile.manufacturer} ${profile.model}",
+                            modelLabel = model.fileName,
+                            quant = model.quantLabel,
+                            threads = threads,
+                            tgTokPerSec = result.tgTokPerSec,
+                            ppTokPerSec = result.ppTokPerSec,
+                            ttftMs = result.ttftMs,
+                            longTgTokPerSec = result.tgTokPerSec,
+                            ctxSize = result.ctxSize
+                        )
+                    )
+                }
+                state = state.copy(
+                    longRunning = false,
+                    longRun = result,
+                    longError = null,
+                    history = records,
+                    recommendation = state.recommendation?.let {
+                        RecommendationEngine.withMeasured(it, records, model.fileName)
+                    } ?: state.recommendation
+                )
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Throwable) {

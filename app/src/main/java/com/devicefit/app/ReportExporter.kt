@@ -53,7 +53,7 @@ object ReportExporter {
         sheet.text("DF", PAD + 46f, 112f, 38f, Color.WHITE, bold = true, center = true)
         sheet.text("DeviceFit", PAD + 116f, 96f, 42f, INK, bold = true)
         sheet.text("端侧大模型设备体检", PAD + 116f, 134f, 25f, MUTED)
-        sheet.text("v0.6", WIDTH - PAD.toFloat(), 96f, 25f, MUTED, alignRight = true)
+        sheet.text("v0.7", WIDTH - PAD.toFloat(), 96f, 25f, MUTED, alignRight = true)
 
         sheet.y = 190f
         sheet.text(
@@ -188,7 +188,7 @@ object ReportExporter {
 
         sheet.y += 8f
         sheet.text(
-            "由 DeviceFit v0.6 在本机生成 · 无网络、无上传",
+            "由 DeviceFit v0.7 在本机生成 · 无网络、无上传",
             WIDTH / 2f, sheet.y, 22f, MUTED, center = true
         )
         sheet.y += 40f

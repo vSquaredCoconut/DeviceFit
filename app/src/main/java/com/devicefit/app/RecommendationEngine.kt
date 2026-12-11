@@ -372,4 +372,32 @@ object RecommendationEngine {
             bottlenecks = bottlenecks
         )
     }
+
+    /**
+     * 用本机历史跑分回填「风险与瓶颈」：同一模型有实测记录时，
+     * 把估算性的通用提示替换成本机实测速度与针对性建议。
+     */
+    fun withMeasured(
+        recommendation: Recommendation,
+        history: List<BenchmarkRecord>,
+        modelLabel: String
+    ): Recommendation {
+        val measured = history.lastOrNull { it.modelLabel == modelLabel } ?: return recommendation
+        val tg = measured.displayTg
+        val speedHint = when {
+            tg < 2.0 -> "低于 2 token/s，长回答会明显慢于阅读速度，建议压缩上下文或换更低比特量化。"
+            tg < 5.0 -> "可支撑短问答；连续长对话会逐渐变慢，建议控制单次上下文长度。"
+            else -> "日常问答与多轮对话可用，继续观察长时间生成后的温度与降频。"
+        }
+        val ctxText = measured.ctxSize?.let { " · $it 上下文" } ?: ""
+        val line = String.format(
+            Locale.US,
+            "本机实测生成 %.1f token/s（%s%s，%d 线程）；%s",
+            tg, measured.modelLabel, ctxText, measured.threads, speedHint
+        )
+        val kept = recommendation.bottlenecks.filterNot {
+            it.startsWith("未发现硬性短板") || it.startsWith("本机实测生成")
+        }
+        return recommendation.copy(bottlenecks = kept + line)
+    }
 }
