@@ -21,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.devicefit.app.CpuBenchmarkResult
@@ -30,6 +31,7 @@ import com.devicefit.app.GgufModelInfo
 import com.devicefit.app.LlamaBenchResult
 import com.devicefit.app.LongRunResult
 import com.devicefit.app.Recommendation
+import com.devicefit.app.RecommendationItem
 import com.devicefit.app.ui.components.ChunkLineChart
 import com.devicefit.app.ui.components.DfButton
 import com.devicefit.app.ui.components.DfCard
@@ -91,10 +93,10 @@ fun HomeScreen(
             text = buildString {
                 append(formatReportTime(profile.checkedAt))
                 append(" · Android ").append(profile.androidRelease)
-                append(" (API ").append(profile.sdkInt).append(")")
                 if (model != null) {
+                    append(" · ").append(Format.params(model.parameterCount))
                     append(" · ").append(model.quantLabel)
-                    append(" ").append(Format.params(model.parameterCount))
+                    quantBitNote(model.quantLabel)?.let { append("（").append(it).append("）") }
                 }
             },
             style = DfType.caption,
@@ -111,7 +113,7 @@ fun HomeScreen(
         DfSectionHeader(title = "关键指标", trailing = "6 项")
         DfMetricGrid(profile = profile, benchmark = benchmark)
 
-        DfSectionHeader(title = "建议配置", trailing = "4 条 · 均含依据")
+        DfSectionHeader(title = "建议配置", trailing = "4 条")
         recommendation.items.forEachIndexed { index, item ->
             DfRecommendationRow(
                 item = item,
@@ -138,6 +140,7 @@ fun HomeScreen(
             bench = bench,
             longRun = longRun,
             model = model,
+            configHint = if (bench != null) benchConfigLine(recommendation.items) else null,
             onPickModel = onPickModel,
             onOpenBench = onOpenBench
         )
@@ -159,7 +162,7 @@ fun HomeScreen(
                     )
                     Spacer(Modifier.height(3.dp))
                     Text(
-                        text = "这些操作仍在完整报告页完成，数据与首页一致",
+                        text = "这些操作在完整报告页完成",
                         style = DfType.caption,
                         color = colors.muted
                     )
@@ -217,6 +220,7 @@ private fun BenchSummary(
     bench: LlamaBenchResult?,
     longRun: LongRunResult?,
     model: GgufModelInfo?,
+    configHint: String?,
     onPickModel: () -> Unit,
     onOpenBench: () -> Unit
 ) {
@@ -233,9 +237,9 @@ private fun BenchSummary(
                 Spacer(Modifier.height(DfSpace.s1))
                 Text(
                     text = if (model == null) {
-                        "先选择一个 .gguf 模型；跑分会用内置 llama.cpp 的 CPU 后端真实加载模型。"
+                        "先选一个 .gguf 模型，跑分会真实加载并计时。"
                     } else {
-                        "模型已就绪，短跑分约 5–8 秒，期间 CPU 会满载。"
+                        "模型已就绪，短跑分约 5–8 秒，期间 CPU 满载。"
                     },
                     style = DfType.caption,
                     color = colors.ink2
@@ -276,6 +280,17 @@ private fun BenchSummary(
                         label = "首 token",
                         accent = false,
                         modifier = Modifier.weight(1f)
+                    )
+                }
+
+                if (configHint != null) {
+                    Spacer(Modifier.height(DfSpace.s2))
+                    Text(
+                        text = configHint,
+                        modifier = Modifier.fillMaxWidth(),
+                        textAlign = TextAlign.End,
+                        style = DfType.micro,
+                        color = colors.muted
                     )
                 }
 
@@ -386,3 +401,23 @@ private fun recommendationActionLabel(title: String, hasModel: Boolean): String 
 
 private fun formatReportTime(millis: Long): String =
     SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(Date(millis))
+
+/** Q5_K_M → "5-bit 量化"；F16 这类非 Q 量化不加注，避免写错。 */
+private fun quantBitNote(label: String): String? {
+    if (!label.startsWith("Q")) return null
+    val bits = label.getOrNull(1)?.takeIf { it.isDigit() } ?: return null
+    return "$bits-bit 量化"
+}
+
+/**
+ * 首屏撤掉线程与上下文后，把这两项压成跑分区一行小字，例如 "4 线程 · 32K 上下文"。
+ * 数值仍取自 recommendation.items，不新增字段。
+ */
+private fun benchConfigLine(items: List<RecommendationItem>): String? {
+    val threads = items.firstOrNull { it.title == "推理线程" }?.value
+    val context = items.firstOrNull { it.title == "上下文长度" }?.value?.let { raw ->
+        val value = raw.takeWhile { it.isDigit() }.toIntOrNull()
+        if (value != null && value >= 1024) "${value / 1024}K 上下文" else raw
+    }
+    return listOfNotNull(threads, context).takeIf { it.isNotEmpty() }?.joinToString(" · ")
+}

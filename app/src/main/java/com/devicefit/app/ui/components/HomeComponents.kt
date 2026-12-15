@@ -274,8 +274,9 @@ fun DfMetricGrid(profile: DeviceProfile, benchmark: CpuBenchmarkResult) {
 
 /**
  * 结论卡：全页唯一有色底的卡。
- * 四个配置值从 recommendation.items 来（不改数据层），各带 10.5sp 标签，
- * 替换原来 "0.63B · Q5_K_M · 4 线程 · 32768 上下文" 的拼接字符串。
+ * 配置区只留「模型规模 / 量化档位」两格；线程与上下文从首屏撤掉，
+ * 压成跑分区一行小字，信息不丢但不占结论区。数据仍来自 recommendation.items。
+ * 三档结论除了换色，还带一个状态点 + 文字标签，避免只靠颜色区分。
  */
 @Composable
 fun DfVerdictCard(
@@ -298,6 +299,9 @@ fun DfVerdictCard(
         Verdict.RUNNABLE -> colors.primaryLine
         else -> colors.line
     }
+    val configItems = recommendation.items.filterNot {
+        it.title.contains("线程") || it.title.contains("上下文")
+    }
 
     Column(
         modifier = Modifier
@@ -308,6 +312,13 @@ fun DfVerdictCard(
             .padding(DfSpace.s5)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .size(6.dp)
+                    .clip(CircleShape)
+                    .background(accent)
+            )
+            Spacer(Modifier.width(6.dp))
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(DfRadius.pill))
@@ -325,7 +336,7 @@ fun DfVerdictCard(
 
         Spacer(Modifier.height(DfSpace.s3))
         Column(verticalArrangement = Arrangement.spacedBy(DfSpace.s2)) {
-            recommendation.items.chunked(2).forEach { rowItems ->
+            configItems.chunked(2).forEach { rowItems ->
                 Row(horizontalArrangement = Arrangement.spacedBy(DfSpace.s2)) {
                     rowItems.forEach { item ->
                         Column(

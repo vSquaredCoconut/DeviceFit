@@ -128,7 +128,7 @@ fun ChunkLineChart(
                 path = path,
                 color = colors.primary,
                 style = Stroke(
-                    width = 2.dp.toPx(),
+                    width = (if (colors.dark) 2.dp else 1.6.dp).toPx(),
                     cap = StrokeCap.Round,
                     join = StrokeJoin.Round
                 )
@@ -137,7 +137,7 @@ fun ChunkLineChart(
                 val ratio = ((chunks[index] - minValue) / span).toFloat()
                 drawCircle(
                     color = colors.primary,
-                    radius = 3.dp.toPx(),
+                    radius = (if (colors.dark) 3.5.dp else 3.dp).toPx(),
                     center = Offset(inset + stepX * index, bottom - ratio * (bottom - top))
                 )
             }
@@ -187,11 +187,11 @@ fun RssAreaChart(samples: List<Double?>, modifier: Modifier = Modifier) {
             lineTo(inset, bottom)
             close()
         }
-        drawPath(path = area, color = colors.primary.copy(alpha = 0.14f))
+        drawPath(path = area, color = colors.primary.copy(alpha = if (colors.dark) 0.18f else 0.14f))
         drawPath(
             path = line,
-            color = colors.primary.copy(alpha = 0.6f),
-            style = Stroke(width = 1.2.dp.toPx())
+            color = colors.primary.copy(alpha = if (colors.dark) 0.8f else 0.6f),
+            style = Stroke(width = (if (colors.dark) 2.dp else 1.2.dp).toPx())
         )
     }
 }

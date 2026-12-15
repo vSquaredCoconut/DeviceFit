@@ -16,11 +16,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * P0 视觉体系（方向 B「临床报告」）。
+ * P0 视觉体系（方向 B「临床报告」· A 暖纸墨绿）。
  *
  * 只做展示层：颜色 / 字阶 / 间距 / 圆角全部集中在这里，页面不再写死色值；
- * 浅色为纸感底 + 单一深青，深色为同一套语义换值（不换名）。
+ * 浅色为暖纸底 + 低饱和墨绿，深色为同一套语义换值（不换名）。
  * 数字统一 tabular figure（"tnum"），系统字体自带，不引入字体文件，也不引入图表库。
+ * dark 只用于图表描边等少数需要按明暗分支的地方，不要拿它当业务状态。
  */
 @Immutable
 data class DfColors(
@@ -41,49 +42,52 @@ data class DfColors(
     val warnSoft: Color,
     val danger: Color,
     val dangerSoft: Color,
-    val ok: Color
+    val ok: Color,
+    val dark: Boolean
 )
 
 val DfLightColors = DfColors(
-    bg = Color(0xFFF4F6F5),
-    surface = Color(0xFFFFFFFF),
-    surfaceAlt = Color(0xFFEDF1EF),
-    line = Color(0xFFE4E9E7),
-    lineStrong = Color(0xFFCFD8D4),
-    ink = Color(0xFF0F1A17),
-    ink2 = Color(0xFF3A4744),
-    muted = Color(0xFF5C6B65),
-    primary = Color(0xFF0B6B60),
-    primaryOn = Color(0xFFFFFFFF),
-    primaryInk = Color(0xFF084E46),
-    primarySoft = Color(0xFFE7F3F0),
-    primaryLine = Color(0xFFBFDCD6),
-    warn = Color(0xFFA65A0B),
-    warnSoft = Color(0xFFFDF3E3),
-    danger = Color(0xFFA82B22),
-    dangerSoft = Color(0xFFFBEDEB),
-    ok = Color(0xFF0B6B60)
+    bg = Color(0xFFF7F3EC),
+    surface = Color(0xFFFFFCF6),
+    surfaceAlt = Color(0xFFF0EAE0),
+    line = Color(0xFFE8E0D4),
+    lineStrong = Color(0xFFD6CBB9),
+    ink = Color(0xFF20241E),
+    ink2 = Color(0xFF4A4F45),
+    muted = Color(0xFF6B6F62),
+    primary = Color(0xFF3F6152),
+    primaryOn = Color(0xFFFFFDF8),
+    primaryInk = Color(0xFF2E4A3E),
+    primarySoft = Color(0xFFE7EDE5),
+    primaryLine = Color(0xFFC9D6C9),
+    warn = Color(0xFF7E5220),
+    warnSoft = Color(0xFFF7EDDD),
+    danger = Color(0xFF8E4038),
+    dangerSoft = Color(0xFFF6E8E3),
+    ok = Color(0xFF3F6152),
+    dark = false
 )
 
 val DfDarkColors = DfColors(
-    bg = Color(0xFF0B1110),
-    surface = Color(0xFF121A18),
-    surfaceAlt = Color(0xFF18221F),
-    line = Color(0xFF24312D),
-    lineStrong = Color(0xFF33443E),
-    ink = Color(0xFFE6EEEA),
-    ink2 = Color(0xFFB9C7C2),
-    muted = Color(0xFF93A39D),
-    primary = Color(0xFF31C0AC),
-    primaryOn = Color(0xFF04211D),
-    primaryInk = Color(0xFFB7E7DE),
-    primarySoft = Color(0xFF0F2B27),
-    primaryLine = Color(0xFF1E4740),
-    warn = Color(0xFFE0A458),
-    warnSoft = Color(0xFF241C0F),
-    danger = Color(0xFFF08A80),
-    dangerSoft = Color(0xFF2A1614),
-    ok = Color(0xFF31C0AC)
+    bg = Color(0xFF14150F),
+    surface = Color(0xFF1C1D16),
+    surfaceAlt = Color(0xFF24261D),
+    line = Color(0xFF2F3228),
+    lineStrong = Color(0xFF41453A),
+    ink = Color(0xFFE9E6DA),
+    ink2 = Color(0xFFC3C1B2),
+    muted = Color(0xFF9A9889),
+    primary = Color(0xFF8FBF9E),
+    primaryOn = Color(0xFF14231A),
+    primaryInk = Color(0xFFC9E3CE),
+    primarySoft = Color(0xFF1E2A1F),
+    primaryLine = Color(0xFF334536),
+    warn = Color(0xFFD9A46B),
+    warnSoft = Color(0xFF2A2113),
+    danger = Color(0xFFE39A8C),
+    dangerSoft = Color(0xFF2E1B16),
+    ok = Color(0xFF8FBF9E),
+    dark = true
 )
 
 val LocalDfColors = staticCompositionLocalOf { DfLightColors }

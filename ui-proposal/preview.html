@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-theme="light" data-expand="0">
+<html lang="zh-CN" data-theme="light" data-palette="warm" data-expand="0">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -246,7 +246,10 @@ html[data-expand="1"] .homebar{display:none}
 .verdict.warn{--accent:var(--warn);--soft:var(--warn-soft);--vline:var(--line)}
 .verdict.danger{--accent:var(--danger);--soft:var(--danger-soft);--vline:var(--line)}
 .verdict.neutral{--accent:var(--muted);--soft:var(--surface-alt);--vline:var(--line)}
-.vtop{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.vtop{display:flex;align-items:center;gap:8px;justify-content:flex-start}
+/* 三档结论不只靠颜色：状态点 + 文字标签，色弱也能读 */
+.vtop::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--accent);flex:0 0 auto}
+.vtag{margin-left:auto}
 .pill{display:inline-block;padding:4px 10px;border-radius:999px;background:var(--accent);color:var(--primary-on);font-size:11px;line-height:15px;font-weight:600;letter-spacing:.3px}
 .verdict.neutral .pill{color:var(--surface)}
 .vtag{opacity:.7}
@@ -297,6 +300,10 @@ html[data-expand="1"] .homebar{display:none}
 .bx{display:flex;margin-top:6px}
 .bx div{flex:1;text-align:center}
 .svg{display:block;width:100%;overflow:visible}
+/* 深色下折线与内存线加粗到 2px：提亮后的墨绿在暗底上更细，2px 才够看清 */
+html[data-theme="dark"] .svg polyline,.theme-dark .svg polyline{stroke-width:2}
+html[data-theme="dark"] .svg polyline[opacity],.theme-dark .svg polyline[opacity]{opacity:.8}
+html[data-theme="dark"] .svg path[opacity],.theme-dark .svg path[opacity]{opacity:.18}
 .combo{display:flex;align-items:flex-end;gap:8px}
 .combo .l{font-size:10.5px;line-height:12px;color:var(--muted);text-align:center;flex:1;font-variant-numeric:tabular-nums}
 
@@ -363,23 +370,23 @@ html[data-expand="1"] .homebar{display:none}
 .btn-app{display:flex;align-items:center;justify-content:center;height:46px;border-radius:var(--r-btn);font-size:15px;font-weight:600;background:var(--primary);color:var(--primary-on);text-align:center}
 .btn-app.ghost{background:var(--surface);color:var(--ink);border:1px solid var(--line)}
 
-/* 长图报告（固定白底，等于导出的 PNG） */
+/* 长图报告（固定浅色纸面，等于导出的 PNG） */
 .report{background:#FFFFFF;color:#0F1A17;padding:22px 20px 24px;--ink:#0F1A17;--ink2:#3A4744;--muted:#5C6B65;--line:#E4E9E7;--line-strong:#CFD8D4;--surface:#FFFFFF;--surface-alt:#EDF1EF;--primary:#0B6B60;--primary-line:#BFDCD6;--primary-soft:#E7F3F0;--warn:#A65A0B;--vcell:rgba(255,255,255,.72)}
 .rp-brand{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
-.rp-brand .bm{width:26px;height:26px;border-radius:8px;background:var(--primary);color:#fff;display:grid;place-items:center;font-size:10.5px;font-weight:700;letter-spacing:.5px;flex:0 0 auto}
+.rp-brand .bm{width:26px;height:26px;border-radius:8px;background:var(--primary);color:#FFFDF8;display:grid;place-items:center;font-size:10.5px;font-weight:700;letter-spacing:.5px;flex:0 0 auto}
 .rp-brand .nm{font-size:15px;line-height:20px;font-weight:700}
-.rp-brand .sub{font-size:10px;line-height:14px;color:#5C6B65;letter-spacing:.5px;font-weight:600}
-.rp-brand .meta{text-align:right;font-size:10px;line-height:14px;color:#5C6B65;font-variant-numeric:tabular-nums}
+.rp-brand .sub{font-size:10px;line-height:14px;color:var(--muted);letter-spacing:.5px;font-weight:600}
+.rp-brand .meta{text-align:right;font-size:10px;line-height:14px;color:var(--muted);font-variant-numeric:tabular-nums}
 .rp .verdict{padding:14px;margin-top:14px;border-radius:12px}
 .rp .vhead{font-size:18px;line-height:24px;margin-top:10px}
 .rp .vgrid{margin-top:10px}
-.rp-sec{margin-top:16px;padding-top:11px;border-top:1px solid #E4E9E7}
-.rp-sec h4{margin:0 0 7px;font-size:10px;line-height:14px;letter-spacing:1px;font-weight:700;color:#5C6B65}
+.rp-sec{margin-top:16px;padding-top:11px;border-top:1px solid var(--line)}
+.rp-sec h4{margin:0 0 7px;font-size:10px;line-height:14px;letter-spacing:1px;font-weight:700;color:var(--muted)}
 .rp-row{display:flex;gap:12px;justify-content:space-between;padding:4px 0;font-size:11.5px;line-height:16px}
-.rp-row .k{flex:0 0 78px;color:#5C6B65}
+.rp-row .k{flex:0 0 78px;color:var(--muted)}
 .rp-row .v{flex:1;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
-.rp-note{margin:4px 0 0;font-size:10.5px;line-height:15px;color:#3A4744}
-.rp-bullet{display:flex;gap:8px;font-size:11px;line-height:16px;color:#3A4744;padding:3px 0}
+.rp-note{margin:4px 0 0;font-size:10.5px;line-height:15px;color:var(--ink2)}
+.rp-bullet{display:flex;gap:8px;font-size:11px;line-height:16px;color:var(--ink2);padding:3px 0}
 .rp-bullet i{flex:0 0 auto;width:4px;height:4px;border-radius:50%;background:var(--primary);margin-top:6px}
 html[data-palette="warm"] .report{
   background:#FDFAF3;--ink:#20241E;--ink2:#4A4F45;--muted:#6B6F62;
@@ -393,8 +400,8 @@ html[data-palette="mist"] .report{
   --primary:#4C6E72;--primary-soft:#E6EDED;--primary-line:#C6D5D5;
   --warn:#7F5726;--vcell:rgba(251,252,252,.72);
 }
-.rp-foot{margin-top:16px;padding-top:9px;border-top:1px solid #E4E9E7;display:flex;justify-content:space-between;gap:8px;font-size:9.5px;line-height:13px;color:#5C6B65}
-.tagline{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:10px;line-height:14px;color:#5C6B65}
+.rp-foot{margin-top:16px;padding-top:9px;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:8px;font-size:9.5px;line-height:13px;color:var(--muted)}
+.tagline{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:10px;line-height:14px;color:var(--muted)}
 .tagline i{width:5px;height:5px;border-radius:50%;background:var(--primary)}
 
 /* 图注 */
@@ -437,9 +444,9 @@ footer.pagefoot b{color:var(--page-ink)}
     </div>
     <div class="tb-r">
       <div class="seg" role="group" aria-label="配色方案">
-        <button class="segbtn is-on" type="button" data-palette="clinical">原版</button>
-        <button class="segbtn" type="button" data-palette="warm">A 暖纸墨绿</button>
+        <button class="segbtn is-on" type="button" data-palette="warm">A 暖纸墨绿</button>
         <button class="segbtn" type="button" data-palette="mist">B 雾青冷灰</button>
+        <button class="segbtn" type="button" data-palette="clinical">原版</button>
       </div>
       <button class="btn" id="expand" type="button">展开整页</button>
       <button class="btn primary" id="theme" type="button">切换深色</button>
@@ -451,9 +458,10 @@ footer.pagefoot b{color:var(--page-ink)}
 
   <section class="hero">
     <h2>像看一份化验单那样看设备结论</h2>
-    <p class="lede">首屏只回答三件事：能不能跑、按什么参数跑、依据是什么。结论卡是全页唯一有色块的区域，指标用 2×3 网格压掉原来六行表格的纵向空间，建议每条都能展开看依据并直接动作；跑分与长序列只画趋势，不画网格和坐标轴。这版新增 A/B 两套柔和配色，右上角可切换，间距、字阶、圆角与卡片结构完全不变。</p>
+    <p class="lede">首屏只回答三件事：能不能跑、按什么参数跑、依据是什么。结论卡是全页唯一色块，指标压成 2×3 网格，建议每条可展开看依据；跑分只画趋势。A 暖纸墨绿已设为默认 token，右上角可切 B 或原版对比。</p>
     <div class="chips">
-      <span class="chip">A 暖纸 #F7F3EC</span>
+      <span class="chip">默认 A · 暖纸 #F7F3EC</span>
+      <span class="chip">墨绿 #3F6152</span>
       <span class="chip">B 雾面 #EFF1F2</span>
       <span class="chip">单主色 · 低饱和</span>
       <span class="chip">1px 描边 · 无阴影</span>
@@ -462,7 +470,7 @@ footer.pagefoot b{color:var(--page-ink)}
       <span class="chip">深色各配一套</span>
     </div>
     <div class="notes">
-      <div class="note"><b>解决信息层级</b><p>原来结论、表格、建议权重相近；现在结论卡 22sp 一句话 + 4 个配置值，其余降到 13sp 以下。</p></div>
+      <div class="note"><b>解决信息层级</b><p>原来结论、表格、建议权重相近；现在结论卡 22sp 一句话 + 2 个配置值，其余降到 13sp 以下。</p></div>
       <div class="note"><b>解决纵向冗余</b><p>6 行三列指标表改成 2×3 网格（每格 76dp），首屏能同时看到结论和全部指标。</p></div>
       <div class="note"><b>解决「建议不知道怎么做」</b><p>每条建议默认一行依据，展开后给一条动作出口（换模型 / 打开跑分页验证）。</p></div>
     </div>
@@ -471,12 +479,12 @@ footer.pagefoot b{color:var(--page-ink)}
   <section class="sec" id="cmp">
     <span class="idx">A / B</span>
     <h2>两套柔和配色：只换颜色，不动结构</h2>
-    <p>下面两组用同一套结论卡、指标格与字阶，只替换颜色。<b>右上角切换后，页面上全部屏幕（含深色与长图报告）都会跟着换</b>；间距、字阶、圆角 14 / 18 / 12 / 10 与卡片结构保持不变。</p>
+    <p>A 已固化为默认 token（浅色 #F7F3EC / #3F6152 / #E8E0D4，深色 #14150F / #8FBF9E），B 与原版保留对照。右上角切换后全部屏幕（含深色与长图报告）跟着换；间距、字阶、圆角 14 / 18 / 12 / 10 不动。</p>
   </section>
 
   <div class="pv-grid">
     <div class="pv palette-warm">
-      <div class="pv-head"><span class="pv-name">A · 暖纸 + 墨绿</span><span class="pv-tag">#F7F3EC · #3F6152</span></div>
+      <div class="pv-head"><span class="pv-name">A · 暖纸 + 墨绿</span><span class="pv-tag">默认 · #F7F3EC / #3F6152</span></div>
       <p class="pv-note"><b>解决</b>：纯白底 + 高饱和青绿在低端 LCD 上偏亮、像仪器面板；米白纸感加低饱和墨绿把整体压柔，报告长文连读更省力。</p>
 
       <div class="verdict">
@@ -486,7 +494,7 @@ footer.pagefoot b{color:var(--page-ink)}
           <div class="vcell"><span class="t-micro vlabel">模型规模</span><span class="t-num vval">0.63B</span></div>
           <div class="vcell"><span class="t-micro vlabel">量化档位</span><span class="t-num vval">Q5_K_M</span></div>
         </div>
-        <p class="t-bodysm vsum">按文件实测 0.63B Q5_K_M，权重 0.45 GB，本机可用 1.87 GB。</p>
+        <p class="t-bodysm vsum">按文件实测 0.63B Q5_K_M，权重 0.45 GB，可用 1.87 GB。</p>
       </div>
 
       <div class="mgrid">
@@ -532,7 +540,7 @@ footer.pagefoot b{color:var(--page-ink)}
           <div class="vcell"><span class="t-micro vlabel">模型规模</span><span class="t-num vval">0.63B</span></div>
           <div class="vcell"><span class="t-micro vlabel">量化档位</span><span class="t-num vval">Q5_K_M</span></div>
         </div>
-        <p class="t-bodysm vsum">按文件实测 0.63B Q5_K_M，权重 0.45 GB，本机可用 1.87 GB。</p>
+        <p class="t-bodysm vsum">按文件实测 0.63B Q5_K_M，权重 0.45 GB，可用 1.87 GB。</p>
       </div>
 
       <div class="mgrid">
@@ -570,49 +578,49 @@ footer.pagefoot b{color:var(--page-ink)}
   <section class="sec">
     <span class="idx">00</span>
     <h2>设计 token</h2>
-    <p>与 <code style="font-family:var(--mono);font-size:11px">DeviceFitTheme.kt</code> 的 DfColors / DfSpace / DfRadius / DfType 一一对应，页面里不出现随手值。下面颜色卡固定展示原版基准值，A/B 的色值见上方对照。</p>
+    <p>与 <code style="font-family:var(--mono);font-size:11px">DeviceFitTheme.kt</code> 的 DfColors / DfSpace / DfRadius / DfType 一一对应。颜色卡展示的是默认 A 值，切换配色时页面上这些色值同步变化，字号、间距、圆角不动。</p>
   </section>
 
   <div class="tokens">
     <div class="tk">
-      <h3>颜色 · 原版 Light</h3>
+      <h3>颜色 · 默认 Light（A）</h3>
       <div class="sws">
-        <span class="sw"><i style="background:#F4F6F5"></i>bg</span>
-        <span class="sw"><i style="background:#FFFFFF"></i>surface</span>
-        <span class="sw"><i style="background:#EDF1EF"></i>surfaceAlt</span>
-        <span class="sw"><i style="background:#E4E9E7"></i>line</span>
-        <span class="sw"><i style="background:#0F1A17"></i>ink</span>
-        <span class="sw"><i style="background:#3A4744"></i>ink2</span>
-        <span class="sw"><i style="background:#5C6B65"></i>muted</span>
-        <span class="sw"><i style="background:#0B6B60"></i>primary</span>
-        <span class="sw"><i style="background:#E7F3F0"></i>primarySoft</span>
-        <span class="sw"><i style="background:#BFDCD6"></i>primaryLine</span>
-        <span class="sw"><i style="background:#A65A0B"></i>warn</span>
-        <span class="sw"><i style="background:#A82B22"></i>danger</span>
+        <span class="sw"><i style="background:#F7F3EC"></i>bg</span>
+        <span class="sw"><i style="background:#FFFCF6"></i>surface</span>
+        <span class="sw"><i style="background:#F0EAE0"></i>surfaceAlt</span>
+        <span class="sw"><i style="background:#E8E0D4"></i>line</span>
+        <span class="sw"><i style="background:#20241E"></i>ink</span>
+        <span class="sw"><i style="background:#4A4F45"></i>ink2</span>
+        <span class="sw"><i style="background:#6B6F62"></i>muted</span>
+        <span class="sw"><i style="background:#3F6152"></i>primary</span>
+        <span class="sw"><i style="background:#E7EDE5"></i>primarySoft</span>
+        <span class="sw"><i style="background:#C9D6C9"></i>primaryLine</span>
+        <span class="sw"><i style="background:#7E5220"></i>warn</span>
+        <span class="sw"><i style="background:#8E4038"></i>danger</span>
       </div>
     </div>
     <div class="tk">
-      <h3>颜色 · 原版 Dark</h3>
+      <h3>颜色 · 默认 Dark（A）</h3>
       <div class="sws">
-        <span class="sw"><i style="background:#0B1110"></i>bg</span>
-        <span class="sw"><i style="background:#121A18"></i>surface</span>
-        <span class="sw"><i style="background:#18221F"></i>surfaceAlt</span>
-        <span class="sw"><i style="background:#24312D"></i>line</span>
-        <span class="sw"><i style="background:#E6EEEA"></i>ink</span>
-        <span class="sw"><i style="background:#B9C7C2"></i>ink2</span>
-        <span class="sw"><i style="background:#93A39D"></i>muted</span>
-        <span class="sw"><i style="background:#31C0AC"></i>primary</span>
-        <span class="sw"><i style="background:#0F2B27"></i>primarySoft</span>
-        <span class="sw"><i style="background:#1E4740"></i>primaryLine</span>
-        <span class="sw"><i style="background:#E0A458"></i>warn</span>
-        <span class="sw"><i style="background:#F08A80"></i>danger</span>
+        <span class="sw"><i style="background:#14150F"></i>bg</span>
+        <span class="sw"><i style="background:#1C1D16"></i>surface</span>
+        <span class="sw"><i style="background:#24261D"></i>surfaceAlt</span>
+        <span class="sw"><i style="background:#2F3228"></i>line</span>
+        <span class="sw"><i style="background:#E9E6DA"></i>ink</span>
+        <span class="sw"><i style="background:#C3C1B2"></i>ink2</span>
+        <span class="sw"><i style="background:#9A9889"></i>muted</span>
+        <span class="sw"><i style="background:#8FBF9E"></i>primary</span>
+        <span class="sw"><i style="background:#1E2A1F"></i>primarySoft</span>
+        <span class="sw"><i style="background:#334536"></i>primaryLine</span>
+        <span class="sw"><i style="background:#D9A46B"></i>warn</span>
+        <span class="sw"><i style="background:#E39A8C"></i>danger</span>
       </div>
     </div>
     <div class="tk">
       <h3>字阶</h3>
       <div class="ts"><em>34/38</em><span class="t-numlg">13.9</span><span class="t-micro muted">KPI 主数字</span></div>
       <div class="ts"><em>22/29</em><span class="t-h1">这个模型可以跑</span></div>
-      <div class="ts"><em>17/22</em><span class="t-num">32768</span><span class="t-micro muted">配置值</span></div>
+      <div class="ts"><em>17/22</em><span class="t-num">Q5_K_M</span><span class="t-micro muted">配置值</span></div>
       <div class="ts"><em>15/21</em><span class="t-h2">各轮生成速度</span></div>
       <div class="ts"><em>13/20</em><span class="t-body">正文与建议依据</span></div>
       <div class="ts"><em>10.5/14</em><span class="t-micro muted">标签 · 单位 · 页脚</span></div>
@@ -641,8 +649,8 @@ footer.pagefoot b{color:var(--page-ink)}
 
   <section class="sec" id="s01">
     <span class="idx">01</span>
-    <h2>首屏：一句结论 + 四个配置值</h2>
-    <p>品牌行不占额外高度；机型与时间压成一行 12sp；结论卡下面直接接指标网格，滚动一次就能看完建议。</p>
+    <h2>首屏：一句结论 + 两个关键配置</h2>
+    <p>品牌行不占额外高度；机型与时间压成一行 12sp；线程与上下文移到跑分区，结论卡只留模型规模与量化。</p>
   </section>
 
   <div class="frames">
@@ -663,7 +671,7 @@ footer.pagefoot b{color:var(--page-ink)}
 
               <div class="mt2">
                 <div class="devtitled">OPPO PHJ110</div>
-                <div class="t-caption muted mt1">12-15 14:20 · Android 13 (API 33) · Q5_K_M 0.63B</div>
+                <div class="t-caption muted mt1">12-15 14:20 · Android 13 · 0.63B · Q5_K_M（5-bit 量化）</div>
               </div>
 
               <div class="verdict mt4">
@@ -675,10 +683,8 @@ footer.pagefoot b{color:var(--page-ink)}
                 <div class="vgrid">
                   <div class="vcell"><span class="t-micro vlabel">模型规模</span><span class="t-num vval">0.63B</span></div>
                   <div class="vcell"><span class="t-micro vlabel">量化档位</span><span class="t-num vval">Q5_K_M</span></div>
-                  <div class="vcell"><span class="t-micro vlabel">推理线程</span><span class="t-num vval">4 线程</span></div>
-                  <div class="vcell"><span class="t-micro vlabel">上下文长度</span><span class="t-num vval">32768 上下文</span></div>
                 </div>
-                <p class="t-bodysm vsum">按文件实测 0.63B Q5_K_M，权重 0.45 GB，本机可用 1.87 GB；建议按下方参数启动，实际 token/s 仍需推理引擎实测。</p>
+                <p class="t-bodysm vsum">按文件实测 0.63B Q5_K_M，权重 0.45 GB，可用 1.87 GB；实际 token/s 仍需推理引擎实测。</p>
                 <div class="vrule"></div>
                 <p class="t-micro vbasis">依据：8 核 · 1.87 GB 可用 · 7.33 GFLOPS</p>
               </div>
@@ -721,7 +727,7 @@ footer.pagefoot b{color:var(--page-ink)}
       <div class="figcap">
         <div class="n">01 / 首屏</div>
         <h4>结论卡是第一屏唯一有色块</h4>
-        <p>4 个配置值各带 10.5sp 标签，替掉原来「0.63B · Q5_K_M · 4 线程 · 32768 上下文」的拼接长句，扫一眼就知道按什么参数跑。组件：<code>DfVerdictCard</code> + <code>DfMetricGrid</code>。</p>
+        <p>配置区只留模型规模与量化两格，各带 10.5sp 标签；「4 线程 · 32K 上下文」下移到跑分区。组件：<code>DfVerdictCard</code> + <code>DfMetricGrid</code>。</p>
       </div>
     </div>
 
@@ -762,7 +768,7 @@ footer.pagefoot b{color:var(--page-ink)}
                 </div>
               </div>
 
-              <div class="sh"><h3>建议配置</h3><span class="trail">4 条 · 均含依据</span></div>
+              <div class="sh"><h3>建议配置</h3><span class="trail">4 条</span></div>
               <div class="rec">
                 <div class="rrow"><span class="t-label rlabel">模型规模</span><span class="t-num rval">0.63B</span><span class="t-micro rtoggle">依据</span></div>
                 <p class="t-caption rreason">文件声明 0.63B（qwen2 架构），参数量 630,000,000，权重占 0.45 GB（文件 0.46 GB）。</p>
@@ -833,6 +839,7 @@ footer.pagefoot b{color:var(--page-ink)}
                   </div>
                 </div>
 
+                <div class="t-micro muted" style="text-align:right;margin-top:8px">4 线程 · 32K 上下文</div>
                 <div class="mt5"></div>
                 <div class="cap"><span class="h">各轮生成速度</span><span class="v">波动 ±0.3</span></div>
                 <div class="mt3"></div>
@@ -874,7 +881,7 @@ footer.pagefoot b{color:var(--page-ink)}
                 <div class="pad" style="display:flex;align-items:center;gap:12px">
                   <div class="grow">
                     <div class="t-h2">模型文件 · 长序列 · 历史 · 导出</div>
-                    <div class="t-caption muted mt1">这些操作仍在完整报告页完成，数据与首页一致</div>
+                    <div class="t-caption muted mt1">在完整报告页完成</div>
                   </div>
                   <span class="t-h1 primary">›</span>
                 </div>
@@ -902,7 +909,7 @@ footer.pagefoot b{color:var(--page-ink)}
                 <div class="grow t-h2">跑分详情</div>
                 <span class="link-label">重跑</span>
               </div>
-              <div class="t-caption muted" style="margin:0 0 12px">qwen2.5-0.5b-instruct-q4_k_m.gguf · 4 线程 · CPU</div>
+              <div class="t-caption muted" style="margin:0 0 12px">CPU · 4 线程 · 32K 上下文</div>
 
               <div class="card pad">
                 <div class="kpi">
@@ -983,7 +990,7 @@ footer.pagefoot b{color:var(--page-ink)}
                 <div class="t-micro muted mt2">740 → 754 MB，峰值 754 MB</div>
               </div>
 
-              <div class="sh"><h3>本机历史</h3><span class="trail">最近 5 条</span></div>
+              <div class="sh"><h3>历史</h3><span class="trail">最近 5 条</span></div>
               <div class="card pad">
                 <div class="hist"><span class="when">12-15 14:20</span><span class="mid">长序列 · 2048</span><span class="val t-numsm">13.3</span></div>
                 <div class="hist"><span class="when">12-15 14:18</span><span class="mid">短跑分 · 3 轮</span><span class="val t-numsm">13.9</span></div>
@@ -1074,7 +1081,7 @@ footer.pagefoot b{color:var(--page-ink)}
           <div class="screen">
             <div class="app cont">
               <div class="sh"><h3>结论卡 · 三种状态</h3><span class="trail">同一组件换色</span></div>
-              <div class="t-caption muted">整页只有结论卡使用有色底，颜色只表达结论，不表达「好看」。</div>
+              <div class="t-caption muted">全页只有结论卡用色块，颜色只表达结论。</div>
               <div class="mt4"></div>
 
               <div class="verdict">
@@ -1120,7 +1127,7 @@ footer.pagefoot b{color:var(--page-ink)}
   <section class="sec" id="s06">
     <span class="idx">06</span>
     <h2>AI 诊断：三段结构，不是聊天墙</h2>
-    <p>每条回答固定「结论句 → 依据块 → 动作/追问」，依据块只引用本机实测值与规则表；顶部常驻「本地 · 不联网」，让用户知道数据没出设备。</p>
+    <p>每条回答固定「结论句 → 依据块 → 动作/追问」，依据块只引用实测值与规则表；顶部常驻「本地 · 不联网」。</p>
   </section>
 
   <div class="frames">
@@ -1135,7 +1142,7 @@ footer.pagefoot b{color:var(--page-ink)}
                 <div class="grow t-h2">AI 诊断</div>
                 <span class="t-micro primary" style="border:1px solid var(--primary-line);background:var(--primary-soft);border-radius:999px;padding:4px 9px">本地 · 不联网</span>
               </div>
-              <div class="t-micro muted" style="padding-bottom:12px">本次体检 · OPPO PHJ110 · 14:20</div>
+              <div class="t-micro muted" style="padding-bottom:12px">本次体检 · 14:20</div>
               <div class="divider"></div>
 
               <div class="msgs mt4">
@@ -1144,9 +1151,7 @@ footer.pagefoot b{color:var(--page-ink)}
                 <div class="ai-card">
                   <div class="ai-kicker">
                     <span class="dot ok"></span>
-                    <span class="t-micro">依据本机实测与规则表</span>
-                    <span class="grow"></span>
-                    <span class="t-micro">DeviceFit v0.8</span>
+                    <span class="t-micro">依据实测与规则表</span>
                   </div>
                   <p class="ai-concl">能开到 32768，但建议按 2048 用。</p>
                   <div class="evid">
@@ -1180,7 +1185,7 @@ footer.pagefoot b{color:var(--page-ink)}
               <div class="mt5"></div>
               <div class="card pad">
                 <div class="t-label muted">回答边界</div>
-                <div class="t-caption ink2 mt2">只使用本机 8 项采集、3 轮跑分、长序列采样与内置阈值表；没有联网检索，也不会编造别家机型的成绩。</div>
+                <div class="t-caption ink2 mt2">只用 8 项采集、3 轮跑分、长序列采样与内置阈值表；不联网，也不编造别家机型成绩。</div>
               </div>
             </div>
           </div>
@@ -1189,7 +1194,7 @@ footer.pagefoot b{color:var(--page-ink)}
               <span class="t-caption grow">问这台设备的事，例如「换 Q8 会怎样」</span>
               <span class="send">↑</span>
             </div>
-            <p class="comp-note">回答由本机规则生成 · 无网络请求</p>
+            <p class="comp-note">规则生成 · 无网络请求</p>
           </div>
           <span class="homebar"></span>
         </div>
@@ -1223,8 +1228,6 @@ footer.pagefoot b{color:var(--page-ink)}
                 <div class="vgrid">
                   <div class="vcell"><span class="t-micro vlabel">模型规模</span><span class="t-num vval">0.63B</span></div>
                   <div class="vcell"><span class="t-micro vlabel">量化档位</span><span class="t-num vval">Q5_K_M</span></div>
-                  <div class="vcell"><span class="t-micro vlabel">推理线程</span><span class="t-num vval">4 线程</span></div>
-                  <div class="vcell"><span class="t-micro vlabel">上下文长度</span><span class="t-num vval">32768</span></div>
                 </div>
                 <p class="t-micro vbasis" style="margin-top:10px">依据：8 核 · 1.87 GB 可用 · 7.33 GFLOPS · 较高档</p>
               </div>
@@ -1232,7 +1235,7 @@ footer.pagefoot b{color:var(--page-ink)}
               <div class="rp-sec">
                 <h4>设备</h4>
                 <div class="rp-row"><span class="k">机型</span><span class="v">OPPO PHJ110</span></div>
-                <div class="rp-row"><span class="k">系统</span><span class="v">Android 13 (API 33) · arm64-v8a</span></div>
+                <div class="rp-row"><span class="k">系统</span><span class="v">Android 13 · arm64-v8a</span></div>
                 <div class="rp-row"><span class="k">芯片</span><span class="v">MT6833V/ZA · Mali-G57 MC2</span></div>
                 <div class="rp-row"><span class="k">CPU</span><span class="v">8 核 · 最高 2.20 GHz</span></div>
                 <div class="rp-row"><span class="k">内存</span><span class="v">5.50 GB 总 / 1.87 GB 可用</span></div>
@@ -1329,7 +1332,7 @@ footer.pagefoot b{color:var(--page-ink)}
 
               <div class="mt2">
                 <div class="devtitled">OPPO PHJ110</div>
-                <div class="t-caption muted mt1">12-15 14:20 · Android 13 (API 33)</div>
+                <div class="t-caption muted mt1">12-15 14:20 · Android 13</div>
               </div>
 
               <div class="verdict mt4">
@@ -1338,10 +1341,8 @@ footer.pagefoot b{color:var(--page-ink)}
                 <div class="vgrid">
                   <div class="vcell"><span class="t-micro vlabel">模型规模</span><span class="t-num vval">0.5B</span></div>
                   <div class="vcell"><span class="t-micro vlabel">量化档位</span><span class="t-num vval">Q4</span></div>
-                  <div class="vcell"><span class="t-micro vlabel">推理线程</span><span class="t-num vval">4 线程</span></div>
-                  <div class="vcell"><span class="t-micro vlabel">上下文长度</span><span class="t-num vval">2048 上下文</span></div>
                 </div>
-                <p class="t-bodysm vsum">本机可运行 0.5B Q4，建议直接按下方参数启动；实际 token/s 仍需以推理引擎实测为准。</p>
+                <p class="t-bodysm vsum">可运行 0.5B Q4，实际 token/s 以推理引擎实测为准。</p>
                 <div class="vrule"></div>
                 <p class="t-micro vbasis">依据：8 核 · 1.87 GB 可用 · 7.33 GFLOPS</p>
               </div>
@@ -1349,19 +1350,19 @@ footer.pagefoot b{color:var(--page-ink)}
               <div class="sh"><h3>跑分摘要</h3></div>
               <div class="card pad">
                 <div class="t-h2">还没有真机跑分</div>
-                <div class="t-caption ink2 mt2">先选择一个 .gguf 模型；跑分会用内置 llama.cpp 的 CPU 后端真实加载模型。</div>
+                <div class="t-caption ink2 mt2">选一个 .gguf 模型，用内置 llama.cpp 实测。</div>
                 <div class="mt4"></div>
                 <div class="btn-app">选择 GGUF 模型</div>
               </div>
 
-              <div class="t-micro muted mt3" style="text-align:center">选择文件后，「模型规模 / 量化 / 上下文」会换成文件实测值</div>
+              <div class="t-micro muted mt3" style="text-align:center">选文件后，规格换成文件实测值</div>
 
               <div class="sh"><h3>更多</h3></div>
               <div class="card">
                 <div class="pad" style="display:flex;align-items:center;gap:12px">
                   <div class="grow">
                     <div class="t-h2">模型文件 · 长序列 · 历史 · 导出</div>
-                    <div class="t-caption muted mt1">这些操作仍在完整报告页完成，数据与首页一致</div>
+                    <div class="t-caption muted mt1">在完整报告页完成</div>
                   </div>
                   <span class="t-h1 primary">›</span>
                 </div>
@@ -1419,7 +1420,7 @@ footer.pagefoot b{color:var(--page-ink)}
                 <div class="sk h76"></div>
                 <div class="sk h76"></div>
               </div>
-              <div class="t-micro muted mt4" style="text-align:center">结论卡与 6 项指标的位置先占住，出数后不再跳版</div>
+              <div class="mt5"></div>
             </div>
           </div>
           <span class="homebar"></span>
@@ -1514,7 +1515,7 @@ footer.pagefoot b{color:var(--page-ink)}
 
               <div class="mt2">
                 <div class="devtitled">OPPO PHJ110</div>
-                <div class="t-caption muted mt1">12-15 21:05 · Android 13 (API 33) · Q5_K_M 0.63B</div>
+                <div class="t-caption muted mt1">12-15 21:05 · Android 13 · 0.63B · Q5_K_M（5-bit 量化）</div>
               </div>
 
               <div class="verdict mt4">
@@ -1523,10 +1524,8 @@ footer.pagefoot b{color:var(--page-ink)}
                 <div class="vgrid">
                   <div class="vcell"><span class="t-micro vlabel">模型规模</span><span class="t-num vval">0.63B</span></div>
                   <div class="vcell"><span class="t-micro vlabel">量化档位</span><span class="t-num vval">Q5_K_M</span></div>
-                  <div class="vcell"><span class="t-micro vlabel">推理线程</span><span class="t-num vval">4 线程</span></div>
-                  <div class="vcell"><span class="t-micro vlabel">上下文长度</span><span class="t-num vval">32768 上下文</span></div>
                 </div>
-                <p class="t-bodysm vsum">按文件实测 0.63B Q5_K_M，权重 0.45 GB，本机可用 1.87 GB；建议按下方参数启动，实际 token/s 仍需推理引擎实测。</p>
+                <p class="t-bodysm vsum">按文件实测 0.63B Q5_K_M，权重 0.45 GB，可用 1.87 GB；实际 token/s 仍需推理引擎实测。</p>
                 <div class="vrule"></div>
                 <p class="t-micro vbasis">依据：8 核 · 1.87 GB 可用 · 7.33 GFLOPS</p>
               </div>
@@ -1601,6 +1600,7 @@ footer.pagefoot b{color:var(--page-ink)}
                   </div>
                 </div>
 
+                <div class="t-micro muted" style="text-align:right;margin-top:8px">4 线程 · 32K 上下文</div>
                 <div class="mt5"></div>
                 <div class="cap"><span class="h">各轮生成速度</span><span class="v">波动 ±0.3</span></div>
                 <div class="mt3"></div>
@@ -1637,7 +1637,7 @@ footer.pagefoot b{color:var(--page-ink)}
                 <div class="t-micro muted mt2">内存 740 → 754 MB（+14 MB）</div>
               </div>
 
-              <div class="sh"><h3>建议配置</h3><span class="trail">4 条 · 均含依据</span></div>
+              <div class="sh"><h3>建议配置</h3><span class="trail">4 条</span></div>
               <div class="rec">
                 <div class="rrow"><span class="t-label rlabel">推理线程</span><span class="t-num rval">4 线程</span><span class="t-micro rtoggle">依据</span></div>
                 <p class="t-caption rreason">共 8 个可用核，建议 4 线程，留 1–2 核给系统与采样。</p>
@@ -1670,7 +1670,7 @@ footer.pagefoot b{color:var(--page-ink)}
 </main>
 
 <footer class="pagefoot">
-  <b>说明</b>：这是一份静态设计预览，用于在对话里快速对齐视觉与信息层级，未改动 <code>app/</code> 下任何源码；所有设备与跑分数值来自 README 的 OPPO PHJ110 真机记录，与已交付的 P0 patch 使用同一套 token。A/B 两套柔和配色只替换颜色变量，间距 / 字阶 / 圆角 / 卡片结构不变；正文与次要文字在浅色、深色下的对比度均不低于 4.5:1（AA），可用右上角切换逐屏核对。图表为轻量 Canvas 组件的等价示意（3 轮柱、4 段折线、5 点面积），不引入任何图表库或字体文件。
+  <b>说明</b>：这是一份静态设计预览，用于在对话里快速对齐视觉与信息层级。A 暖纸墨绿（<code>#F7F3EC</code> / <code>#3F6152</code> / <code>#E8E0D4</code>，深色 <code>#14150F</code> / <code>#8FBF9E</code>）已固化为默认 token，与 <code>DeviceFitTheme.kt</code> 同步；B 与原版保留对照，只换颜色变量，间距 / 字阶 / 圆角 / 卡片结构不变。设备与跑分数值取自 README 的 OPPO PHJ110 真机记录；正文与次要文字对比度不低于 4.5:1（AA）。图表是轻量 Canvas 组件的等价示意（3 轮柱、4 段折线、5 点面积），不引图表库与字体文件。
 </footer>
 
 <script>
@@ -1689,7 +1689,7 @@ footer.pagefoot b{color:var(--page-ink)}
     e.textContent = on ? '展开整页' : '收起滚动';
   });
   var segs = document.querySelectorAll('.segbtn');
-  var cur = root.getAttribute('data-palette') || 'clinical';
+  var cur = root.getAttribute('data-palette') || 'warm';
   Array.prototype.forEach.call(segs, function(x){
     x.classList.toggle('is-on', x.getAttribute('data-palette') === cur);
   });
