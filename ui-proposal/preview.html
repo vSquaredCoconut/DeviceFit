@@ -44,6 +44,71 @@ html[data-theme="dark"],.theme-dark{
 }
 html[data-theme="dark"]{--page:#050908;--page-ink:#E6EEEA;--page-sub:#93A39D}
 
+/* ============================================================
+   柔和化配色 A：暖纸 + 墨绿
+   只重定义颜色；间距 / 字阶 / 圆角 / 卡片结构不动。
+   ============================================================ */
+html[data-palette="warm"],.palette-warm{
+  --page:#EDE8DF;--page-ink:#20241E;--page-sub:#5A5F54;
+  --frame:#2E2E27;--frame-line:#1B1B15;
+  --bg:#F7F3EC;--surface:#FFFCF6;--surface-alt:#F0EAE0;
+  --line:#E8E0D4;--line-strong:#D6CBB9;
+  --ink:#20241E;--ink2:#4A4F45;--muted:#6B6F62;
+  --primary:#3F6152;--primary-on:#FFFDF8;--primary-ink:#2E4A3E;
+  --primary-soft:#E7EDE5;--primary-line:#C9D6C9;
+  --warn:#7E5220;--warn-soft:#F7EDDD;
+  --danger:#8E4038;--danger-soft:#F6E8E3;
+  --ok:#3F6152;
+  --vcell:rgba(255,252,246,.72);
+}
+html[data-palette="warm"][data-theme="dark"],
+html[data-palette="warm"] .theme-dark:not(.palette-mist),
+.palette-warm.theme-dark{
+  --page:#0B0C08;--page-ink:#E9E6DA;--page-sub:#9A9889;
+  --frame:#2A2B23;--frame-line:#191A14;
+  --bg:#14150F;--surface:#1C1D16;--surface-alt:#24261D;
+  --line:#2F3228;--line-strong:#41453A;
+  --ink:#E9E6DA;--ink2:#C3C1B2;--muted:#9A9889;
+  --primary:#8FBF9E;--primary-on:#14231A;--primary-ink:#C9E3CE;
+  --primary-soft:#1E2A1F;--primary-line:#334536;
+  --warn:#D9A46B;--warn-soft:#2A2113;
+  --danger:#E39A8C;--danger-soft:#2E1B16;
+  --ok:#8FBF9E;
+  --vcell:rgba(28,29,22,.72);
+}
+
+/* ============================================================
+   柔和化配色 B：雾面冷灰 + 青灰
+   ============================================================ */
+html[data-palette="mist"],.palette-mist{
+  --page:#E4E8E9;--page-ink:#1E2426;--page-sub:#52605F;
+  --frame:#2A3031;--frame-line:#1A1F20;
+  --bg:#EFF1F2;--surface:#FBFCFC;--surface-alt:#E7EAEB;
+  --line:#DFE3E4;--line-strong:#C9D0D1;
+  --ink:#1E2426;--ink2:#454E51;--muted:#5F696C;
+  --primary:#4C6E72;--primary-on:#FFFFFF;--primary-ink:#365054;
+  --primary-soft:#E6EDED;--primary-line:#C6D5D5;
+  --warn:#7F5726;--warn-soft:#F3EBDE;
+  --danger:#8F4741;--danger-soft:#F2E7E5;
+  --ok:#4C6E72;
+  --vcell:rgba(251,252,252,.72);
+}
+html[data-palette="mist"][data-theme="dark"],
+html[data-palette="mist"] .theme-dark:not(.palette-warm),
+.palette-mist.theme-dark{
+  --page:#070A0A;--page-ink:#E4E9E9;--page-sub:#8F9A9B;
+  --frame:#202728;--frame-line:#141A1A;
+  --bg:#0E1213;--surface:#161B1C;--surface-alt:#1D2324;
+  --line:#283031;--line-strong:#3A4344;
+  --ink:#E4E9E9;--ink2:#B7C0C1;--muted:#8F9A9B;
+  --primary:#8FB6B8;--primary-on:#0C1A1B;--primary-ink:#BFDCDD;
+  --primary-soft:#172224;--primary-line:#2C3E40;
+  --warn:#D2A075;--warn-soft:#241E16;
+  --danger:#DB9A93;--danger-soft:#291A19;
+  --ok:#8FB6B8;
+  --vcell:rgba(22,27,28,.72);
+}
+
 /* ============ 预览页框架 ============ */
 .wrap{max-width:1360px;margin:0 auto;padding:0 40px}
 .topbar{position:sticky;top:0;z-index:30;background:var(--page);border-bottom:1px solid var(--line)}
@@ -56,6 +121,11 @@ html[data-theme="dark"]{--page:#050908;--page-ink:#E6EEEA;--page-sub:#93A39D}
 .btn{height:34px;padding:0 13px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-size:12px;font-weight:600;cursor:pointer}
 .btn:hover{border-color:var(--line-strong)}
 .btn.primary{background:var(--primary);color:var(--primary-on);border-color:var(--primary)}
+.seg{display:flex;gap:2px;padding:2px;border:1px solid var(--line);border-radius:10px;background:var(--surface-alt)}
+.segbtn{height:28px;padding:0 9px;border:0;border-radius:8px;background:transparent;color:var(--ink2);font:inherit;font-size:11.5px;font-weight:600;cursor:pointer;white-space:nowrap}
+.segbtn:hover{color:var(--primary)}
+.segbtn.is-on{background:var(--surface);color:var(--primary)}
+.segbtn.is-on:hover{color:var(--primary)}
 .hero{padding:34px 0 6px}
 .hero h2{margin:0;font-size:27px;line-height:36px;font-weight:700;letter-spacing:-.5px}
 .hero .lede{margin:10px 0 0;max-width:760px;font-size:13px;line-height:21px;color:var(--page-sub)}
@@ -87,6 +157,29 @@ html[data-theme="dark"]{--page:#050908;--page-ink:#E6EEEA;--page-sub:#93A39D}
 .sp i{height:8px;background:var(--primary-soft);border:1px solid var(--primary-line);border-radius:2px}
 .radii{display:flex;gap:10px;flex-wrap:wrap;margin-top:6px}
 .radii span{width:44px;height:44px;background:var(--surface-alt);border:1px solid var(--line-strong);display:grid;place-items:center;font-family:var(--mono);font-size:9px;color:var(--muted)}
+
+/* ============ 两套柔和配色对照 ============ */
+.pv-grid{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:24px;align-items:start}
+@media (max-width:880px){.pv-grid{grid-template-columns:1fr}}
+.pv{background:var(--bg);color:var(--ink);border:1px solid var(--line-strong);border-radius:18px;padding:18px}
+.pv-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.pv-name{font-size:15px;line-height:21px;font-weight:700;color:var(--ink)}
+.pv-tag{font-size:10px;line-height:14px;font-weight:600;letter-spacing:.4px;color:var(--muted);font-family:var(--mono)}
+.pv-note{margin:8px 0 0;font-size:12px;line-height:18px;color:var(--ink2)}
+.pv-note b{color:var(--primary);font-weight:700}
+.pv .verdict{padding:14px;margin-top:12px}
+.pv .vhead{font-size:19px;line-height:26px;margin-top:10px}
+.pv .vgrid{margin-top:10px}
+.pv .vsum{font-size:12px;line-height:17px}
+.pv .mgrid{gap:10px;margin-top:10px}
+.pv .metric{height:70px;padding:10px 11px}
+.pv-body{margin:12px 0 0;font-size:12px;line-height:18px;color:var(--ink2)}
+.pv-body span{color:var(--muted)}
+.pv-sws{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.pv-sws span{display:inline-flex;align-items:center;gap:5px;font-family:var(--mono);font-size:10px;line-height:14px;color:var(--ink2);border:1px solid var(--line);border-radius:999px;padding:3px 7px 3px 4px;background:var(--surface)}
+.pv-sws i{width:12px;height:12px;border-radius:4px;border:1px solid var(--line)}
+.pv-dark{display:flex;align-items:center;gap:6px;margin-top:10px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:7px 9px;color:var(--muted)}
+.pv-dark .dsw{width:14px;height:14px;border-radius:4px;border:1px solid var(--line-strong);flex:0 0 auto}
 
 /* ============ 手机框 ============ */
 .frames{display:grid;grid-template-columns:repeat(auto-fill,minmax(392px,1fr));gap:46px 32px;margin-top:28px;align-items:start}
@@ -272,8 +365,8 @@ html[data-expand="1"] .homebar{display:none}
 
 /* 长图报告（固定白底，等于导出的 PNG） */
 .report{background:#FFFFFF;color:#0F1A17;padding:22px 20px 24px;--ink:#0F1A17;--ink2:#3A4744;--muted:#5C6B65;--line:#E4E9E7;--line-strong:#CFD8D4;--surface:#FFFFFF;--surface-alt:#EDF1EF;--primary:#0B6B60;--primary-line:#BFDCD6;--primary-soft:#E7F3F0;--warn:#A65A0B;--vcell:rgba(255,255,255,.72)}
-.rp-brand{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding-bottom:14px;border-bottom:2px solid #0F1A17}
-.rp-brand .bm{width:26px;height:26px;border-radius:8px;background:#0B6B60;color:#fff;display:grid;place-items:center;font-size:10.5px;font-weight:700;letter-spacing:.5px;flex:0 0 auto}
+.rp-brand{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+.rp-brand .bm{width:26px;height:26px;border-radius:8px;background:var(--primary);color:#fff;display:grid;place-items:center;font-size:10.5px;font-weight:700;letter-spacing:.5px;flex:0 0 auto}
 .rp-brand .nm{font-size:15px;line-height:20px;font-weight:700}
 .rp-brand .sub{font-size:10px;line-height:14px;color:#5C6B65;letter-spacing:.5px;font-weight:600}
 .rp-brand .meta{text-align:right;font-size:10px;line-height:14px;color:#5C6B65;font-variant-numeric:tabular-nums}
@@ -287,10 +380,22 @@ html[data-expand="1"] .homebar{display:none}
 .rp-row .v{flex:1;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
 .rp-note{margin:4px 0 0;font-size:10.5px;line-height:15px;color:#3A4744}
 .rp-bullet{display:flex;gap:8px;font-size:11px;line-height:16px;color:#3A4744;padding:3px 0}
-.rp-bullet i{flex:0 0 auto;width:4px;height:4px;border-radius:50%;background:#0B6B60;margin-top:6px}
+.rp-bullet i{flex:0 0 auto;width:4px;height:4px;border-radius:50%;background:var(--primary);margin-top:6px}
+html[data-palette="warm"] .report{
+  background:#FDFAF3;--ink:#20241E;--ink2:#4A4F45;--muted:#6B6F62;
+  --line:#E8E0D4;--surface:#FDFAF3;--surface-alt:#F0EAE0;
+  --primary:#3F6152;--primary-soft:#E7EDE5;--primary-line:#C9D6C9;
+  --warn:#7E5220;--vcell:rgba(255,252,246,.72);
+}
+html[data-palette="mist"] .report{
+  background:#F8FAFA;--ink:#1E2426;--ink2:#454E51;--muted:#5F696C;
+  --line:#DFE3E4;--surface:#F8FAFA;--surface-alt:#E7EAEB;
+  --primary:#4C6E72;--primary-soft:#E6EDED;--primary-line:#C6D5D5;
+  --warn:#7F5726;--vcell:rgba(251,252,252,.72);
+}
 .rp-foot{margin-top:16px;padding-top:9px;border-top:1px solid #E4E9E7;display:flex;justify-content:space-between;gap:8px;font-size:9.5px;line-height:13px;color:#5C6B65}
 .tagline{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:10px;line-height:14px;color:#5C6B65}
-.tagline i{width:5px;height:5px;border-radius:50%;background:#0B6B60}
+.tagline i{width:5px;height:5px;border-radius:50%;background:var(--primary)}
 
 /* 图注 */
 .figcap{margin-top:14px}
@@ -307,7 +412,14 @@ footer.pagefoot b{color:var(--page-ink)}
   .wrap{padding:0 16px}.tb{flex-wrap:wrap}.hero h2{font-size:22px;line-height:30px}
   .frames{grid-template-columns:1fr;gap:34px 20px}
   .frame-cell{max-width:none}
-  .topbar .tb{padding:10px 0}
+  .topbar .tb{padding:10px 0;flex-direction:column;align-items:stretch;gap:10px}
+  .tb-l{width:100%}
+  .tb-l>div{min-width:0}
+  .tb h1{font-size:14px;line-height:20px}
+  .tb p{font-size:11px;line-height:16px}
+  .tb-r{width:100%;flex-wrap:wrap;justify-content:space-between}
+  .seg{flex:1 1 100%;justify-content:space-between}
+  .segbtn{flex:1 1 auto;padding:0 8px;font-size:11px;text-align:center}
   footer.pagefoot{padding:20px 16px 48px}
 }
 </style>
@@ -324,6 +436,11 @@ footer.pagefoot b{color:var(--page-ink)}
       </div>
     </div>
     <div class="tb-r">
+      <div class="seg" role="group" aria-label="配色方案">
+        <button class="segbtn is-on" type="button" data-palette="clinical">原版</button>
+        <button class="segbtn" type="button" data-palette="warm">A 暖纸墨绿</button>
+        <button class="segbtn" type="button" data-palette="mist">B 雾青冷灰</button>
+      </div>
       <button class="btn" id="expand" type="button">展开整页</button>
       <button class="btn primary" id="theme" type="button">切换深色</button>
     </div>
@@ -334,14 +451,15 @@ footer.pagefoot b{color:var(--page-ink)}
 
   <section class="hero">
     <h2>像看一份化验单那样看设备结论</h2>
-    <p class="lede">首屏只回答三件事：能不能跑、按什么参数跑、依据是什么。结论卡是全页唯一有色块的区域，指标用 2×3 网格压掉原来六行表格的纵向空间，建议每条都能展开看依据并直接动作；跑分与长序列只画趋势，不画网格和坐标轴。</p>
+    <p class="lede">首屏只回答三件事：能不能跑、按什么参数跑、依据是什么。结论卡是全页唯一有色块的区域，指标用 2×3 网格压掉原来六行表格的纵向空间，建议每条都能展开看依据并直接动作；跑分与长序列只画趋势，不画网格和坐标轴。这版新增 A/B 两套柔和配色，右上角可切换，间距、字阶、圆角与卡片结构完全不变。</p>
     <div class="chips">
-      <span class="chip">单主色 #0B6B60</span>
-      <span class="chip">纸感底 #F4F6F5</span>
+      <span class="chip">A 暖纸 #F7F3EC</span>
+      <span class="chip">B 雾面 #EFF1F2</span>
+      <span class="chip">单主色 · 低饱和</span>
       <span class="chip">1px 描边 · 无阴影</span>
       <span class="chip">数字全部 tabular</span>
       <span class="chip">零外部依赖</span>
-      <span class="chip">深色同语义换值</span>
+      <span class="chip">深色各配一套</span>
     </div>
     <div class="notes">
       <div class="note"><b>解决信息层级</b><p>原来结论、表格、建议权重相近；现在结论卡 22sp 一句话 + 4 个配置值，其余降到 13sp 以下。</p></div>
@@ -350,15 +468,114 @@ footer.pagefoot b{color:var(--page-ink)}
     </div>
   </section>
 
+  <section class="sec" id="cmp">
+    <span class="idx">A / B</span>
+    <h2>两套柔和配色：只换颜色，不动结构</h2>
+    <p>下面两组用同一套结论卡、指标格与字阶，只替换颜色。<b>右上角切换后，页面上全部屏幕（含深色与长图报告）都会跟着换</b>；间距、字阶、圆角 14 / 18 / 12 / 10 与卡片结构保持不变。</p>
+  </section>
+
+  <div class="pv-grid">
+    <div class="pv palette-warm">
+      <div class="pv-head"><span class="pv-name">A · 暖纸 + 墨绿</span><span class="pv-tag">#F7F3EC · #3F6152</span></div>
+      <p class="pv-note"><b>解决</b>：纯白底 + 高饱和青绿在低端 LCD 上偏亮、像仪器面板；米白纸感加低饱和墨绿把整体压柔，报告长文连读更省力。</p>
+
+      <div class="verdict">
+        <div class="vtop"><span class="pill">可以跑</span><span class="t-micro vtag">体检结论</span></div>
+        <h1 class="vhead">这个模型可以在这台手机上跑</h1>
+        <div class="vgrid">
+          <div class="vcell"><span class="t-micro vlabel">模型规模</span><span class="t-num vval">0.63B</span></div>
+          <div class="vcell"><span class="t-micro vlabel">量化档位</span><span class="t-num vval">Q5_K_M</span></div>
+        </div>
+        <p class="t-bodysm vsum">按文件实测 0.63B Q5_K_M，权重 0.45 GB，本机可用 1.87 GB。</p>
+      </div>
+
+      <div class="mgrid">
+        <div class="metric">
+          <div class="mtop"><span class="t-label muted">内存</span><i class="dot ok"></i></div>
+          <div class="mval"><span class="t-numsm v">1.87 GB</span><span class="t-micro u">/ 5.50 GB</span></div>
+          <div class="bar"><i style="width:34%"></i></div>
+        </div>
+        <div class="metric">
+          <div class="mtop"><span class="t-label muted">处理器</span><i class="dot ok"></i></div>
+          <div class="mval"><span class="t-numsm v">8 核</span><span class="t-micro u">2.20 GHz</span></div>
+          <div class="bar"><i style="width:100%"></i></div>
+        </div>
+      </div>
+
+      <p class="pv-body">正文 13/20：可用 1.87 GB，权重 0.45 GB；长序列 2048 末段降 7.6%。<span>次要说明 12/17 用 muted。</span></p>
+      <div class="pv-sws">
+        <span><i style="background:#F7F3EC"></i>bg</span>
+        <span><i style="background:#FFFCF6"></i>surface</span>
+        <span><i style="background:#3F6152"></i>primary</span>
+        <span><i style="background:#6B6F62"></i>muted</span>
+        <span><i style="background:#7E5220"></i>warn</span>
+      </div>
+      <div class="pv-dark palette-warm theme-dark">
+        <span class="t-micro">深色</span>
+        <span class="dsw" style="background:#14150F"></span>
+        <span class="dsw" style="background:#1C1D16"></span>
+        <span class="dsw" style="background:#8FBF9E"></span>
+        <span class="dsw" style="background:#E9E6DA"></span>
+        <span class="t-micro" style="margin-left:auto">#14150F / #8FBF9E</span>
+      </div>
+      <p class="pv-note" style="margin-top:10px"><b>代价</b>：墨绿与琥珀 warn 的明度接近，三档结论必须同时靠文案和状态点区分；深色下主色偏灰绿，图表线要加到 2px 才够显眼。</p>
+    </div>
+
+    <div class="pv palette-mist">
+      <div class="pv-head"><span class="pv-name">B · 雾面冷灰 + 青灰</span><span class="pv-tag">#EFF1F2 · #4C6E72</span></div>
+      <p class="pv-note"><b>解决</b>：白底黑字配饱和主色让块面显得硬；冷灰底与青灰主色把底色和卡片的明度差压小，信息密度高时扫读更安静。</p>
+
+      <div class="verdict">
+        <div class="vtop"><span class="pill">可以跑</span><span class="t-micro vtag">体检结论</span></div>
+        <h1 class="vhead">这个模型可以在这台手机上跑</h1>
+        <div class="vgrid">
+          <div class="vcell"><span class="t-micro vlabel">模型规模</span><span class="t-num vval">0.63B</span></div>
+          <div class="vcell"><span class="t-micro vlabel">量化档位</span><span class="t-num vval">Q5_K_M</span></div>
+        </div>
+        <p class="t-bodysm vsum">按文件实测 0.63B Q5_K_M，权重 0.45 GB，本机可用 1.87 GB。</p>
+      </div>
+
+      <div class="mgrid">
+        <div class="metric">
+          <div class="mtop"><span class="t-label muted">GPU</span><i class="dot neutral"></i></div>
+          <div class="mval"><span class="t-numsm v">Mali-G57 MC2</span></div>
+        </div>
+        <div class="metric">
+          <div class="mtop"><span class="t-label muted">存储</span><i class="dot ok"></i></div>
+          <div class="mval"><span class="t-numsm v">78.4 GB</span><span class="t-micro u">可用</span></div>
+          <div class="bar"><i style="width:73%"></i></div>
+        </div>
+      </div>
+
+      <p class="pv-body">正文 13/20：可用 1.87 GB，权重 0.45 GB；长序列 2048 末段降 7.6%。<span>次要说明 12/17 用 muted。</span></p>
+      <div class="pv-sws">
+        <span><i style="background:#EFF1F2"></i>bg</span>
+        <span><i style="background:#FBFCFC"></i>surface</span>
+        <span><i style="background:#4C6E72"></i>primary</span>
+        <span><i style="background:#5F696C"></i>muted</span>
+        <span><i style="background:#7F5726"></i>warn</span>
+      </div>
+      <div class="pv-dark palette-mist theme-dark">
+        <span class="t-micro">深色</span>
+        <span class="dsw" style="background:#0E1213"></span>
+        <span class="dsw" style="background:#161B1C"></span>
+        <span class="dsw" style="background:#8FB6B8"></span>
+        <span class="dsw" style="background:#E4E9E9"></span>
+        <span class="t-micro" style="margin-left:auto">#0E1213 / #8FB6B8</span>
+      </div>
+      <p class="pv-note" style="margin-top:10px"><b>代价</b>：primary 与 muted 明度几乎相同（约 1.0:1），可点元素只能靠色相与字重区分；冷灰底在强光下不如暖白，户外要看亮度。</p>
+    </div>
+  </div>
+
   <section class="sec">
     <span class="idx">00</span>
     <h2>设计 token</h2>
-    <p>与 <code style="font-family:var(--mono);font-size:11px">DeviceFitTheme.kt</code> 的 DfColors / DfSpace / DfRadius / DfType 一一对应，页面里不出现随手值。</p>
+    <p>与 <code style="font-family:var(--mono);font-size:11px">DeviceFitTheme.kt</code> 的 DfColors / DfSpace / DfRadius / DfType 一一对应，页面里不出现随手值。下面颜色卡固定展示原版基准值，A/B 的色值见上方对照。</p>
   </section>
 
   <div class="tokens">
     <div class="tk">
-      <h3>颜色 · Light</h3>
+      <h3>颜色 · 原版 Light</h3>
       <div class="sws">
         <span class="sw"><i style="background:#F4F6F5"></i>bg</span>
         <span class="sw"><i style="background:#FFFFFF"></i>surface</span>
@@ -375,7 +592,7 @@ footer.pagefoot b{color:var(--page-ink)}
       </div>
     </div>
     <div class="tk">
-      <h3>颜色 · Dark</h3>
+      <h3>颜色 · 原版 Dark</h3>
       <div class="sws">
         <span class="sw"><i style="background:#0B1110"></i>bg</span>
         <span class="sw"><i style="background:#121A18"></i>surface</span>
@@ -419,7 +636,7 @@ footer.pagefoot b{color:var(--page-ink)}
   </div>
 
   <nav class="pagelist">
-    <a href="#s01">01 首屏 · 结论</a><a href="#s02">02 指标与建议</a><a href="#s03">03 跑分摘要</a><a href="#s04">04 跑分详情</a><a href="#s05">05 跑分进行中</a><a href="#s06">06 AI 诊断</a><a href="#s07">07 长图报告</a><a href="#s08">08 空态</a><a href="#s09">09 加载</a><a href="#s10">10 错误与降级</a><a href="#s11">11 深色</a>
+    <a href="#cmp">A/B 配色对照</a><a href="#s01">01 首屏 · 结论</a><a href="#s02">02 指标与建议</a><a href="#s03">03 跑分摘要</a><a href="#s04">04 跑分详情</a><a href="#s05">05 跑分进行中</a><a href="#s06">06 AI 诊断</a><a href="#s07">07 长图报告</a><a href="#s08">08 空态</a><a href="#s09">09 加载</a><a href="#s10">10 错误与降级</a><a href="#s11">11 深色</a>
   </nav>
 
   <section class="sec" id="s01">
@@ -1082,8 +1299,8 @@ footer.pagefoot b{color:var(--page-ink)}
       </div>
       <div class="figcap">
         <div class="n">07 / 长图报告</div>
-        <h4>固定 1080 宽，白底，可整张发群</h4>
-        <p>导出图不跟随深色模式（PNG 固定白底），所有段落用 11–12px 正文与 1px 分隔线，缩到群里仍可读；结论块与设备表排在最上面，后面才是明细。</p>
+        <h4>固定 1080 宽，浅色纸面，可整张发群</h4>
+        <p>导出图固定走浅色纸面（A 暖白 / B 冷白），不跟随深色模式；所有段落用 11–12px 正文与 1px 分隔线，缩到群里仍可读；结论块与设备表排在最上面，后面才是明细。</p>
       </div>
     </div>
   </div>
@@ -1276,7 +1493,7 @@ footer.pagefoot b{color:var(--page-ink)}
   <section class="sec" id="s11">
     <span class="idx">11</span>
     <h2>深色模式：换值不换结构</h2>
-    <p>同一套语义名（bg / surface / ink / primary），深色只改值：底色压到 #0B1110，主色提到 #31C0AC 保证对比度，边框全部提亮一档；不用纯黑、不用纯白、不加阴影。</p>
+    <p>同一套语义名（bg / surface / ink / primary），深色只改值：底色压到近黑，主色提亮保证对比度，边框提亮一档；不用纯黑、不用纯白、不加阴影。下面两张固定演示深色，并随 A/B 配色切换。</p>
   </section>
 
   <div class="frames">
@@ -1352,7 +1569,7 @@ footer.pagefoot b{color:var(--page-ink)}
       <div class="figcap">
         <div class="n">11 / 深色 · 首屏</div>
         <h4>结论卡在深色下仍是最亮的一块</h4>
-        <p>dark 的 primarySoft 变成 #0F2B27（几乎黑绿），主色文字 #31C0AC 与它的对比度约 7:1；指标卡靠 1px #24312D 描边分离，不靠阴影。</p>
+        <p>深色下结论卡是全页最亮的一块：主色文字与它的底对比度约 7:1；指标卡靠 1px 提亮描边分离，不靠阴影。</p>
       </div>
     </div>
 
@@ -1433,7 +1650,7 @@ footer.pagefoot b{color:var(--page-ink)}
       <div class="figcap">
         <div class="n">11b / 深色 · 跑分</div>
         <h4>图表不描边，只靠主色和透明度</h4>
-        <p>深色下柱与线改用 #31C0AC，面积填充透明度从 14% 提到 18%，仍不加网格线；单位、标签统一用 muted #93A39D，保证不刺眼但可读。</p>
+        <p>深色下柱与线改用提亮后的主色，面积填充透明度从 14% 提到 18%，仍不加网格线；单位、标签统一用 muted，保证不刺眼但可读。</p>
       </div>
     </div>
   </div>
@@ -1453,7 +1670,7 @@ footer.pagefoot b{color:var(--page-ink)}
 </main>
 
 <footer class="pagefoot">
-  <b>说明</b>：这是一份静态设计预览，用于在对话里快速对齐视觉与信息层级，未改动 <code>app/</code> 下任何源码；所有设备与跑分数值来自 README 的 OPPO PHJ110 真机记录，与已交付的 P0 patch 使用同一套 token。图表为轻量 Canvas 组件的等价示意（3 轮柱、4 段折线、5 点面积），不引入任何图表库或字体文件。
+  <b>说明</b>：这是一份静态设计预览，用于在对话里快速对齐视觉与信息层级，未改动 <code>app/</code> 下任何源码；所有设备与跑分数值来自 README 的 OPPO PHJ110 真机记录，与已交付的 P0 patch 使用同一套 token。A/B 两套柔和配色只替换颜色变量，间距 / 字阶 / 圆角 / 卡片结构不变；正文与次要文字在浅色、深色下的对比度均不低于 4.5:1（AA），可用右上角切换逐屏核对。图表为轻量 Canvas 组件的等价示意（3 轮柱、4 段折线、5 点面积），不引入任何图表库或字体文件。
 </footer>
 
 <script>
@@ -1470,6 +1687,24 @@ footer.pagefoot b{color:var(--page-ink)}
     var on = root.getAttribute('data-expand') === '1';
     root.setAttribute('data-expand', on ? '0' : '1');
     e.textContent = on ? '展开整页' : '收起滚动';
+  });
+  var segs = document.querySelectorAll('.segbtn');
+  var cur = root.getAttribute('data-palette') || 'clinical';
+  Array.prototype.forEach.call(segs, function(x){
+    x.classList.toggle('is-on', x.getAttribute('data-palette') === cur);
+  });
+  Array.prototype.forEach.call(segs, function(b){
+    b.addEventListener('click', function(){
+      var p = b.getAttribute('data-palette');
+      if (p === 'clinical') {
+        root.removeAttribute('data-palette');
+      } else {
+        root.setAttribute('data-palette', p);
+      }
+      Array.prototype.forEach.call(segs, function(x){
+        x.classList.toggle('is-on', x === b);
+      });
+    });
   });
 })();
 </script>
