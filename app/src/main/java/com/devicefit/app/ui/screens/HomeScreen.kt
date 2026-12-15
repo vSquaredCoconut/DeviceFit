@@ -21,7 +21,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.devicefit.app.CpuBenchmarkResult
@@ -32,15 +31,12 @@ import com.devicefit.app.LlamaBenchResult
 import com.devicefit.app.LongRunResult
 import com.devicefit.app.Recommendation
 import com.devicefit.app.RecommendationItem
-import com.devicefit.app.ui.components.ChunkLineChart
 import com.devicefit.app.ui.components.DfButton
 import com.devicefit.app.ui.components.DfCard
 import com.devicefit.app.ui.components.DfMetricGrid
 import com.devicefit.app.ui.components.DfRecommendationRow
 import com.devicefit.app.ui.components.DfSectionHeader
 import com.devicefit.app.ui.components.DfVerdictCard
-import com.devicefit.app.ui.components.RoundBarChart
-import com.devicefit.app.ui.components.RssAreaChart
 import com.devicefit.app.ui.theme.DfRadius
 import com.devicefit.app.ui.theme.DfSpace
 import com.devicefit.app.ui.theme.DfType
@@ -48,7 +44,6 @@ import com.devicefit.app.ui.theme.LocalDfColors
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import kotlin.math.abs
 
 /**
  * P0 首页（方向 B「临床报告」）。
@@ -104,17 +99,16 @@ fun HomeScreen(
         )
 
         Spacer(Modifier.height(DfSpace.s4))
-        DfVerdictCard(
-            recommendation = recommendation,
-            profile = profile,
-            benchmark = benchmark
-        )
+        DfVerdictCard(recommendation = recommendation)
 
         DfSectionHeader(title = "关键指标", trailing = "6 项")
         DfMetricGrid(profile = profile, benchmark = benchmark)
 
-        DfSectionHeader(title = "建议配置", trailing = "4 条")
-        recommendation.items.forEachIndexed { index, item ->
+        val configRows = recommendation.items.filterNot {
+            it.title.contains("线程") || it.title.contains("上下文")
+        }
+        DfSectionHeader(title = "建议配置", trailing = "${configRows.size} 条")
+        configRows.forEachIndexed { index, item ->
             DfRecommendationRow(
                 item = item,
                 actionLabel = recommendationActionLabel(item.title, model != null),
@@ -126,7 +120,7 @@ fun HomeScreen(
                     }
                 }
             )
-            if (index != recommendation.items.lastIndex) {
+            if (index != configRows.lastIndex) {
                 Spacer(Modifier.height(DfSpace.s3))
             }
         }
@@ -257,138 +251,39 @@ private fun BenchSummary(
     DfCard {
         Column(modifier = Modifier.padding(DfSpace.s4)) {
             if (bench != null) {
-                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    KpiColumn(
-                        value = Format.decimal(bench.tgTokPerSec, 1),
-                        unit = "tok/s",
-                        label = "生成",
-                        accent = true,
-                        modifier = Modifier.weight(1f)
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(
+                        text = Format.decimal(bench.tgTokPerSec, 1),
+                        style = DfType.numberLarge,
+                        color = colors.primary,
+                        maxLines = 1
                     )
-                    KpiDivider()
-                    KpiColumn(
-                        value = Format.decimal(bench.ppTokPerSec, 1),
-                        unit = "tok/s",
-                        label = "处理",
-                        accent = false,
-                        modifier = Modifier.weight(1f)
-                    )
-                    KpiDivider()
-                    KpiColumn(
-                        value = Format.decimal(bench.ttftMs, 0),
-                        unit = "ms",
-                        label = "首 token",
-                        accent = false,
-                        modifier = Modifier.weight(1f)
+                    Spacer(Modifier.width(DfSpace.s1))
+                    Text(text = "tok/s", style = DfType.micro, color = colors.muted)
+                    Spacer(Modifier.width(DfSpace.s2))
+                    Text(
+                        text = "生成均值 · ${bench.rounds.size} 轮",
+                        style = DfType.caption,
+                        color = colors.ink2
                     )
                 }
-
                 if (configHint != null) {
                     Spacer(Modifier.height(DfSpace.s2))
                     Text(
                         text = configHint,
-                        modifier = Modifier.fillMaxWidth(),
-                        textAlign = TextAlign.End,
                         style = DfType.micro,
                         color = colors.muted
                     )
                 }
-
-                Spacer(Modifier.height(DfSpace.s4))
-                ChartCaption(
-                    title = "各轮生成速度",
-                    value = "波动 ±" + Format.decimal(bench.tgStd, 1)
+            } else {
+                Text(
+                    text = "只有长序列记录，完整数据在跑分详情",
+                    style = DfType.caption,
+                    color = colors.ink2
                 )
-                Spacer(Modifier.height(DfSpace.s2))
-                RoundBarChart(rounds = bench.rounds)
+                Spacer(Modifier.height(DfSpace.s3))
+                DfButton(text = "打开跑分页", onClick = onOpenBench)
             }
-
-            if (longRun != null) {
-                if (bench != null) {
-                    Spacer(Modifier.height(DfSpace.s4))
-                    Box(Modifier.fillMaxWidth().height(1.dp).background(colors.line))
-                    Spacer(Modifier.height(DfSpace.s3))
-                }
-                ChartCaption(
-                    title = "长序列 · ${longRun.ctxSize} 上下文",
-                    value = longRun.chunkDropPct?.let { drop ->
-                        (if (drop >= 0) "末段降 " else "末段升 ") + Format.decimal(abs(drop), 1) + "%"
-                    },
-                    warn = (longRun.chunkDropPct ?: 0.0) >= 5.0
-                )
-                Spacer(Modifier.height(DfSpace.s2))
-                ChunkLineChart(
-                    chunks = longRun.chunkTps,
-                    totalTokens = longRun.genTokens
-                )
-                Spacer(Modifier.height(DfSpace.s2))
-                RssAreaChart(samples = longRun.rssSamplesMb)
-                val start = longRun.rssStartMb
-                val end = longRun.rssEndMb
-                if (start != null && end != null) {
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = "内存 ${Format.decimal(start, 0)} → ${Format.decimal(end, 0)} MB（" +
-                            (if (end - start >= 0) "+" else "") +
-                            Format.decimal(end - start, 0) + " MB）",
-                        style = DfType.micro,
-                        color = colors.muted
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun KpiColumn(
-    value: String,
-    unit: String,
-    label: String,
-    accent: Boolean,
-    modifier: Modifier = Modifier
-) {
-    val colors = LocalDfColors.current
-    Column(modifier = modifier) {
-        Text(
-            text = value,
-            style = if (accent) DfType.numberLarge else DfType.number.copy(fontSize = 19.sp),
-            color = if (accent) colors.primary else colors.ink,
-            maxLines = 1
-        )
-        Text(text = unit.uppercase(Locale.US), style = DfType.micro, color = colors.muted)
-        Spacer(Modifier.height(3.dp))
-        Text(text = label, style = DfType.micro, color = colors.muted)
-    }
-}
-
-@Composable
-private fun KpiDivider() {
-    val colors = LocalDfColors.current
-    Box(
-        modifier = Modifier
-            .width(1.dp)
-            .height(42.dp)
-            .background(colors.line)
-    )
-}
-
-@Composable
-private fun ChartCaption(title: String, value: String?, warn: Boolean = false) {
-    val colors = LocalDfColors.current
-    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            text = title,
-            modifier = Modifier.weight(1f),
-            style = DfType.label,
-            color = colors.ink2
-        )
-        if (value != null) {
-            Text(
-                text = value,
-                style = DfType.micro,
-                color = if (warn) colors.warn else colors.muted
-            )
         }
     }
 }

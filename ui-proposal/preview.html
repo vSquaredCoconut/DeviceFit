@@ -247,11 +247,8 @@ html[data-expand="1"] .homebar{display:none}
 .verdict.danger{--accent:var(--danger);--soft:var(--danger-soft);--vline:var(--line)}
 .verdict.neutral{--accent:var(--muted);--soft:var(--surface-alt);--vline:var(--line)}
 .vtop{display:flex;align-items:center;gap:8px;justify-content:flex-start}
-/* 三档结论不只靠颜色：状态点 + 文字标签，色弱也能读 */
+/* 三档结论不只靠颜色：状态点 + 文案，色弱也能读 */
 .vtop::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--accent);flex:0 0 auto}
-.vtag{margin-left:auto}
-.pill{display:inline-block;padding:4px 10px;border-radius:999px;background:var(--accent);color:var(--primary-on);font-size:11px;line-height:15px;font-weight:600;letter-spacing:.3px}
-.verdict.neutral .pill{color:var(--surface)}
 .vtag{opacity:.7}
 .vhead{margin:12px 0 0;font-size:22px;line-height:29px;font-weight:700;letter-spacing:-.2px}
 .vgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
@@ -488,13 +485,12 @@ footer.pagefoot b{color:var(--page-ink)}
       <p class="pv-note"><b>解决</b>：纯白底 + 高饱和青绿在低端 LCD 上偏亮、像仪器面板；米白纸感加低饱和墨绿把整体压柔，报告长文连读更省力。</p>
 
       <div class="verdict">
-        <div class="vtop"><span class="pill">可以跑</span><span class="t-micro vtag">体检结论</span></div>
+        <div class="vtop"><span class="t-micro vtag">体检结论</span></div>
         <h1 class="vhead">这个模型可以在这台手机上跑</h1>
         <div class="vgrid">
           <div class="vcell"><span class="t-micro vlabel">模型规模</span><span class="t-num vval">0.63B</span></div>
           <div class="vcell"><span class="t-micro vlabel">量化档位</span><span class="t-num vval">Q5_K_M</span></div>
         </div>
-        <p class="t-bodysm vsum">按文件实测 0.63B Q5_K_M，权重 0.45 GB，可用 1.87 GB。</p>
       </div>
 
       <div class="mgrid">
@@ -534,13 +530,12 @@ footer.pagefoot b{color:var(--page-ink)}
       <p class="pv-note"><b>解决</b>：白底黑字配饱和主色让块面显得硬；冷灰底与青灰主色把底色和卡片的明度差压小，信息密度高时扫读更安静。</p>
 
       <div class="verdict">
-        <div class="vtop"><span class="pill">可以跑</span><span class="t-micro vtag">体检结论</span></div>
+        <div class="vtop"><span class="t-micro vtag">体检结论</span></div>
         <h1 class="vhead">这个模型可以在这台手机上跑</h1>
         <div class="vgrid">
           <div class="vcell"><span class="t-micro vlabel">模型规模</span><span class="t-num vval">0.63B</span></div>
           <div class="vcell"><span class="t-micro vlabel">量化档位</span><span class="t-num vval">Q5_K_M</span></div>
         </div>
-        <p class="t-bodysm vsum">按文件实测 0.63B Q5_K_M，权重 0.45 GB，可用 1.87 GB。</p>
       </div>
 
       <div class="mgrid">
@@ -676,7 +671,6 @@ footer.pagefoot b{color:var(--page-ink)}
 
               <div class="verdict mt4">
                 <div class="vtop">
-                  <span class="pill">可以跑</span>
                   <span class="t-micro vtag">体检结论</span>
                 </div>
                 <h1 class="vhead">这个模型可以在这台手机上跑</h1>
@@ -684,9 +678,6 @@ footer.pagefoot b{color:var(--page-ink)}
                   <div class="vcell"><span class="t-micro vlabel">模型规模</span><span class="t-num vval">0.63B</span></div>
                   <div class="vcell"><span class="t-micro vlabel">量化档位</span><span class="t-num vval">Q5_K_M</span></div>
                 </div>
-                <p class="t-bodysm vsum">按文件实测 0.63B Q5_K_M，权重 0.45 GB，可用 1.87 GB；实际 token/s 仍需推理引擎实测。</p>
-                <div class="vrule"></div>
-                <p class="t-micro vbasis">依据：8 核 · 1.87 GB 可用 · 7.33 GFLOPS</p>
               </div>
 
               <div class="sh"><h3>关键指标</h3><span class="trail">6 项</span></div>
@@ -718,6 +709,17 @@ footer.pagefoot b{color:var(--page-ink)}
                   <div class="mtop"><span class="t-label muted">芯片</span><i class="dot neutral"></i></div>
                   <div class="mval"><span class="t-numsm v">MT6833V/ZA</span></div>
                 </div>
+              </div>
+
+              <div class="sh"><h3>建议配置</h3><span class="trail">2 条</span></div>
+              <div class="rec">
+                <div class="rrow"><span class="t-label rlabel">模型规模</span><span class="t-num rval">0.63B</span><span class="t-micro rtoggle">依据</span></div>
+                <p class="t-caption rreason">文件声明 0.63B（qwen2 架构），权重占 0.45 GB（文件 0.46 GB）。</p>
+              </div>
+              <div class="mt4"></div>
+              <div class="rec">
+                <div class="rrow"><span class="t-label rlabel">量化档位</span><span class="t-num rval">Q5_K_M</span><span class="t-micro rtoggle">依据</span></div>
+                <p class="t-caption rreason">权重 0.45 GB，占可用内存 24%；换 Q8 约翻倍，余量不足。</p>
               </div>
             </div>
           </div>
@@ -768,7 +770,7 @@ footer.pagefoot b{color:var(--page-ink)}
                 </div>
               </div>
 
-              <div class="sh"><h3>建议配置</h3><span class="trail">4 条</span></div>
+              <div class="sh"><h3>建议配置</h3><span class="trail">2 条</span></div>
               <div class="rec">
                 <div class="rrow"><span class="t-label rlabel">模型规模</span><span class="t-num rval">0.63B</span><span class="t-micro rtoggle">依据</span></div>
                 <p class="t-caption rreason">文件声明 0.63B（qwen2 架构），参数量 630,000,000，权重占 0.45 GB（文件 0.46 GB）。</p>
@@ -779,16 +781,6 @@ footer.pagefoot b{color:var(--page-ink)}
                 <p class="t-caption rreason">文件量化类型为 Q5_K_M，权重 0.45 GB，占当前可用内存 24%。换 Q8 权重约翻倍，当前余量不足以支撑。</p>
                 <div class="raction">换一个模型实测 ›</div>
               </div>
-              <div class="mt4"></div>
-              <div class="rec">
-                <div class="rrow"><span class="t-label rlabel">推理线程</span><span class="t-num rval">4 线程</span><span class="t-micro rtoggle">依据</span></div>
-                <p class="t-caption rreason">共 8 个可用核，其中 8 个性能核（最高 2200 MHz）。建议 4 线程，把 1–2 个核留给系统与采样。</p>
-              </div>
-              <div class="mt4"></div>
-              <div class="rec">
-                <div class="rrow"><span class="t-label rlabel">上下文长度</span><span class="t-num rval">32768 上下文</span><span class="t-micro rtoggle">依据</span></div>
-                <p class="t-caption rreason">按 24 层、2 个 KV 头、head_dim 64 计算，每 1K token 的 KV cache 约 12.0 MB。</p>
-              </div>
 
               <div class="sh"><h3>跑分摘要</h3><span class="trail go">详情 ›</span></div>
             </div>
@@ -798,16 +790,16 @@ footer.pagefoot b{color:var(--page-ink)}
       </div>
       <div class="figcap">
         <div class="n">02 / 滚动后</div>
-        <h4>建议默认一行依据，展开才有动作</h4>
-        <p>依据文案仍来自 RecommendationEngine，UI 只负责折叠；展开后出现一条动作出口，避免「建议看完不知道下一步做什么」。组件：<code>DfRecommendationRow</code>。</p>
+        <h4>建议只剩两条，展开才有动作</h4>
+        <p>线程与上下文已挪到跑分区，这里只留模型规模与量化；依据文案仍来自 RecommendationEngine，展开后出现一条动作出口。组件：<code>DfRecommendationRow</code>。</p>
       </div>
     </div>
   </div>
 
   <section class="sec" id="s03">
     <span class="idx">03</span>
-    <h2>跑分摘要：KPI 一行 + 三张趋势图</h2>
-    <p>生成速度用 34sp 主色，处理与首 token 降一档；三张图共用同一张卡，图与图之间只用 1px 分隔线，不加网格和坐标轴。</p>
+    <h2>跑分摘要：只给一个数与入口</h2>
+    <p>摘要留给首页：生成均值一个数 + 一行线程/上下文，其余（各轮、PP、首 token、长序列、内存）只在详情页出现，不两屏都全列。</p>
   </section>
 
   <div class="frames">
@@ -819,61 +811,12 @@ footer.pagefoot b{color:var(--page-ink)}
             <div class="app cont">
               <div class="sh"><h3>跑分摘要</h3><span class="trail go">详情 ›</span></div>
               <div class="card pad">
-                <div class="kpi">
-                  <div class="col">
-                    <div class="t-numlg primary">13.9</div>
-                    <div class="t-micro u">tok/s</div>
-                    <div class="t-micro l">生成</div>
-                  </div>
-                  <div class="sep"></div>
-                  <div class="col">
-                    <div class="t-num" style="font-size:19px">34.2</div>
-                    <div class="t-micro u">tok/s</div>
-                    <div class="t-micro l">处理</div>
-                  </div>
-                  <div class="sep"></div>
-                  <div class="col">
-                    <div class="t-num" style="font-size:19px">3739</div>
-                    <div class="t-micro u">ms</div>
-                    <div class="t-micro l">首 token</div>
-                  </div>
+                <div style="display:flex;align-items:flex-end;gap:6px">
+                  <div class="t-numlg primary">13.9</div>
+                  <div class="t-micro muted" style="padding-bottom:6px">tok/s</div>
+                  <div class="t-caption ink2" style="margin-left:6px;padding-bottom:6px">生成均值 · 3 轮</div>
                 </div>
-
-                <div class="t-micro muted" style="text-align:right;margin-top:8px">4 线程 · 32K 上下文</div>
-                <div class="mt5"></div>
-                <div class="cap"><span class="h">各轮生成速度</span><span class="v">波动 ±0.3</span></div>
-                <div class="mt3"></div>
-                <div class="bars">
-                  <div class="bcol"><i style="height:62px"></i></div>
-                  <div class="bcol"><i style="height:63px"></i></div>
-                  <div class="bcol"><i style="height:60px"></i></div>
-                </div>
-                <div class="bx">
-                  <div><div class="t-micro">14.0</div><div class="t-micro muted">R1</div></div>
-                  <div><div class="t-micro">14.1</div><div class="t-micro muted">R2</div></div>
-                  <div><div class="t-micro">13.5</div><div class="t-micro muted">R3</div></div>
-                </div>
-
-                <div class="mt5"></div>
-                <div class="divider"></div>
-                <div class="mt4"></div>
-                <div class="cap"><span class="h">长序列 · 2048 上下文</span><span class="v warnc">末段降 7.6%</span></div>
-                <div class="mt3"></div>
-                <svg class="svg" viewBox="0 0 300 72" height="72" preserveAspectRatio="none" aria-label="长序列分段速度">
-                  <line x1="0" y1="65" x2="300" y2="65" stroke="var(--line)" stroke-width="1"/>
-                  <polyline points="4,8 101.3,24.8 198.7,41.6 296,64" fill="none" stroke="var(--primary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                  <circle cx="4" cy="8" r="3" fill="var(--primary)"/>
-                  <circle cx="101.3" cy="24.8" r="3" fill="var(--primary)"/>
-                  <circle cx="198.7" cy="41.6" r="3" fill="var(--primary)"/>
-                  <circle cx="296" cy="64" r="3" fill="var(--primary)"/>
-                </svg>
-                <div class="cap mt2"><span class="v">0</span><span class="v">256 token</span></div>
-                <div class="mt3"></div>
-                <svg class="svg" viewBox="0 0 300 46" height="46" preserveAspectRatio="none" aria-label="进程内存采样">
-                  <path d="M4,44 L77,30.4 L150,19.6 L223,14.1 L296,6 L296,44 L4,44 Z" fill="var(--primary)" opacity="0.14"/>
-                  <polyline points="4,44 77,30.4 150,19.6 223,14.1 296,6" fill="none" stroke="var(--primary)" stroke-width="1.2" opacity="0.6"/>
-                </svg>
-                <div class="t-micro muted mt2">内存 740 → 754 MB（+14 MB）</div>
+                <div class="t-micro muted" style="margin-top:8px">4 线程 · 32K 上下文</div>
               </div>
 
               <div class="sh"><h3>更多</h3></div>
@@ -893,8 +836,8 @@ footer.pagefoot b{color:var(--page-ink)}
       </div>
       <div class="figcap">
         <div class="n">03 / 跑分摘要</div>
-        <h4>一屏看完成绩、波动和衰减</h4>
-        <p>柱状图 3 轮、折线 4 段、面积 5 点，全部来自现有 <code>LlamaBenchResult</code> / <code>LongRunResult</code>，不新增字段；没有数据时三处都换成虚线空态，不会突然塌陷。</p>
+        <h4>摘要只回答「跑得怎么样」</h4>
+        <p>一个主数字 + 一行「4 线程 · 32K 上下文」，点「详情 ›」才展开轮次、长序列与内存曲线；图表不再在摘要里重复一遍。</p>
       </div>
     </div>
 
@@ -1010,8 +953,8 @@ footer.pagefoot b{color:var(--page-ink)}
       </div>
       <div class="figcap">
         <div class="n">04 / 跑分详情</div>
-        <h4>把「轮次、衰减、内存」拆开看</h4>
-        <p>摘要卡只给结论数字，详情页才给每轮、每段、每次采样的明细；主按钮只有一个（重新跑分），导出降为次要。当前 P0 仍复用原跑分页，这只是同一数据的目标态。</p>
+        <h4>明细只在详情页出现</h4>
+        <p>每轮、每段、每次采样的完整数据都放这里；摘要页只保留 13.9 与入口，避免两屏各列一遍。主按钮只有一个（重新跑分），导出降为次要。</p>
       </div>
     </div>
   </div>
@@ -1085,14 +1028,14 @@ footer.pagefoot b{color:var(--page-ink)}
               <div class="mt4"></div>
 
               <div class="verdict">
-                <div class="vtop"><span class="pill">可以跑</span><span class="t-micro vtag">体检结论</span></div>
+                <div class="vtop"><span class="t-micro vtag">体检结论</span></div>
                 <h1 class="vhead">这个模型可以在这台手机上跑</h1>
                 <p class="t-bodysm vsum">权重装得下，剩余内存够 KV cache 与运行时。</p>
               </div>
 
               <div class="mt4"></div>
               <div class="verdict warn">
-                <div class="vtop"><span class="pill">勉强可跑</span><span class="t-micro vtag">体检结论</span></div>
+                <div class="vtop"><span class="t-micro vtag">体检结论</span></div>
                 <h1 class="vhead">能加载，但余量很紧</h1>
                 <p class="t-bodysm vsum">权重装入后仅剩 0.42 GB 给 KV 与运行时，可能需要把上下文压到 1024 以内。</p>
                 <div class="vrule"></div>
@@ -1101,7 +1044,7 @@ footer.pagefoot b{color:var(--page-ink)}
 
               <div class="mt4"></div>
               <div class="verdict danger">
-                <div class="vtop"><span class="pill">不建议跑</span><span class="t-micro vtag">体检结论</span></div>
+                <div class="vtop"><span class="t-micro vtag">体检结论</span></div>
                 <h1 class="vhead">这个模型装不进这台手机</h1>
                 <p class="t-bodysm vsum">权重 3.10 GB 已超出当前可用内存 1.87 GB，加载阶段就会被系统终止。</p>
               </div>
@@ -1109,7 +1052,7 @@ footer.pagefoot b{color:var(--page-ink)}
               <div class="mt4"></div>
               <div class="card pad">
                 <div class="t-label muted">文案规则</div>
-                <div class="t-caption ink2 mt2">标题用「能不能跑」的人话，副句只给数字依据；不复述档位名，也不写「建议升级设备」这类无出口的话。</div>
+                <div class="t-caption ink2 mt2">标题就是结论，不另配同义标签；副句只给数字依据，也不写「建议升级设备」这类无出口的话。</div>
               </div>
             </div>
           </div>
@@ -1119,7 +1062,7 @@ footer.pagefoot b{color:var(--page-ink)}
       <div class="figcap">
         <div class="n">05b / 状态语义</div>
         <h4>三档结论只换色，不换结构</h4>
-        <p>浅色下三档分别是 primarySoft / warnSoft / dangerSoft；深色下换对应暗底，文字仍用同语义色，保证对比度 ≥ 4.5:1。</p>
+        <p>三档在组件里对应「可以跑 / 勉强可跑 / 不建议跑」，但卡片内只保留状态点与一句结论，不再贴同义标签；浅色用 primarySoft / warnSoft / dangerSoft，深色换对应暗底，文字仍用同语义色，对比度 ≥ 4.5:1。</p>
       </div>
     </div>
   </div>
@@ -1219,17 +1162,16 @@ footer.pagefoot b{color:var(--page-ink)}
                     <div class="sub">端侧大模型可跑性 · 本地实测</div>
                   </div>
                 </div>
-                <div class="meta">2026-12-15 14:20<br>OPPO PHJ110</div>
+                <div class="meta">2026-12-15 14:20</div>
               </div>
 
               <div class="verdict">
-                <div class="vtop"><span class="pill">可以跑</span><span class="t-micro vtag">体检结论</span></div>
+                <div class="vtop"><span class="t-micro vtag">体检结论</span></div>
                 <h1 class="vhead">这个模型可以在这台手机上跑</h1>
                 <div class="vgrid">
                   <div class="vcell"><span class="t-micro vlabel">模型规模</span><span class="t-num vval">0.63B</span></div>
                   <div class="vcell"><span class="t-micro vlabel">量化档位</span><span class="t-num vval">Q5_K_M</span></div>
                 </div>
-                <p class="t-micro vbasis" style="margin-top:10px">依据：8 核 · 1.87 GB 可用 · 7.33 GFLOPS · 较高档</p>
               </div>
 
               <div class="rp-sec">
@@ -1267,7 +1209,7 @@ footer.pagefoot b{color:var(--page-ink)}
               </div>
 
               <div class="rp-sec">
-                <h4>真机跑分 · CPU · 4 线程</h4>
+                <h4>真机跑分 · CPU</h4>
                 <div class="rp-row"><span class="k">生成 TG</span><span class="v">13.9 tok/s</span></div>
                 <div class="rp-row"><span class="k">处理 PP</span><span class="v">34.2 tok/s</span></div>
                 <div class="rp-row"><span class="k">首 token</span><span class="v">3739 ms</span></div>
@@ -1336,13 +1278,12 @@ footer.pagefoot b{color:var(--page-ink)}
               </div>
 
               <div class="verdict mt4">
-                <div class="vtop"><span class="pill">可以跑</span><span class="t-micro vtag">估算结论</span></div>
+                <div class="vtop"><span class="t-micro vtag">估算结论</span></div>
                 <h1 class="vhead">这台手机可以跑端侧大模型</h1>
                 <div class="vgrid">
                   <div class="vcell"><span class="t-micro vlabel">模型规模</span><span class="t-num vval">0.5B</span></div>
                   <div class="vcell"><span class="t-micro vlabel">量化档位</span><span class="t-num vval">Q4</span></div>
                 </div>
-                <p class="t-bodysm vsum">可运行 0.5B Q4，实际 token/s 以推理引擎实测为准。</p>
                 <div class="vrule"></div>
                 <p class="t-micro vbasis">依据：8 核 · 1.87 GB 可用 · 7.33 GFLOPS</p>
               </div>
@@ -1420,7 +1361,15 @@ footer.pagefoot b{color:var(--page-ink)}
                 <div class="sk h76"></div>
                 <div class="sk h76"></div>
               </div>
-              <div class="mt5"></div>
+              <div class="mt3"></div>
+              <div class="mgrid">
+                <div class="sk h76"></div>
+                <div class="sk h76"></div>
+              </div>
+              <div class="mt3"></div>
+              <div class="sk h76"></div>
+              <div class="mt3"></div>
+              <div class="sk h76"></div>
             </div>
           </div>
           <span class="homebar"></span>
@@ -1519,15 +1468,12 @@ footer.pagefoot b{color:var(--page-ink)}
               </div>
 
               <div class="verdict mt4">
-                <div class="vtop"><span class="pill">可以跑</span><span class="t-micro vtag">体检结论</span></div>
+                <div class="vtop"><span class="t-micro vtag">体检结论</span></div>
                 <h1 class="vhead">这个模型可以在这台手机上跑</h1>
                 <div class="vgrid">
                   <div class="vcell"><span class="t-micro vlabel">模型规模</span><span class="t-num vval">0.63B</span></div>
                   <div class="vcell"><span class="t-micro vlabel">量化档位</span><span class="t-num vval">Q5_K_M</span></div>
                 </div>
-                <p class="t-bodysm vsum">按文件实测 0.63B Q5_K_M，权重 0.45 GB，可用 1.87 GB；实际 token/s 仍需推理引擎实测。</p>
-                <div class="vrule"></div>
-                <p class="t-micro vbasis">依据：8 核 · 1.87 GB 可用 · 7.33 GFLOPS</p>
               </div>
 
               <div class="sh"><h3>关键指标</h3><span class="trail">6 项</span></div>
@@ -1560,6 +1506,17 @@ footer.pagefoot b{color:var(--page-ink)}
                   <div class="mval"><span class="t-numsm v">MT6833V/ZA</span></div>
                 </div>
               </div>
+
+              <div class="sh"><h3>建议配置</h3><span class="trail">2 条</span></div>
+              <div class="rec">
+                <div class="rrow"><span class="t-label rlabel">模型规模</span><span class="t-num rval">0.63B</span><span class="t-micro rtoggle">依据</span></div>
+                <p class="t-caption rreason">文件声明 0.63B（qwen2 架构），权重占 0.45 GB（文件 0.46 GB）。</p>
+              </div>
+              <div class="mt4"></div>
+              <div class="rec">
+                <div class="rrow"><span class="t-label rlabel">量化档位</span><span class="t-num rval">Q5_K_M</span><span class="t-micro rtoggle">依据</span></div>
+                <p class="t-caption rreason">权重 0.45 GB，占可用内存 24%；换 Q8 约翻倍，余量不足。</p>
+              </div>
             </div>
           </div>
           <span class="homebar"></span>
@@ -1578,19 +1535,23 @@ footer.pagefoot b{color:var(--page-ink)}
           <div class="statusbar"><span class="tm">21:07</span><div class="sbr"><span class="sg">5G</span><span class="batt"><i style="width:58%"></i></span></div></div>
           <div class="screen">
             <div class="app cont">
-              <div class="sh" style="padding-top:12px"><h3>跑分摘要</h3><span class="trail go">详情 ›</span></div>
+              <div class="appbar" style="padding-top:12px">
+                <span class="backbtn">‹</span>
+                <div class="grow t-h2">跑分详情</div>
+                <span class="link-label">重跑</span>
+              </div>
               <div class="card pad">
                 <div class="kpi">
                   <div class="col">
                     <div class="t-numlg primary">13.9</div>
                     <div class="t-micro u">tok/s</div>
-                    <div class="t-micro l">生成</div>
+                    <div class="t-micro l">生成均值</div>
                   </div>
                   <div class="sep"></div>
                   <div class="col">
                     <div class="t-num" style="font-size:19px">34.2</div>
                     <div class="t-micro u">tok/s</div>
-                    <div class="t-micro l">处理</div>
+                    <div class="t-micro l">处理均值</div>
                   </div>
                   <div class="sep"></div>
                   <div class="col">
@@ -1599,26 +1560,15 @@ footer.pagefoot b{color:var(--page-ink)}
                     <div class="t-micro l">首 token</div>
                   </div>
                 </div>
-
-                <div class="t-micro muted" style="text-align:right;margin-top:8px">4 线程 · 32K 上下文</div>
-                <div class="mt5"></div>
-                <div class="cap"><span class="h">各轮生成速度</span><span class="v">波动 ±0.3</span></div>
-                <div class="mt3"></div>
-                <div class="bars">
-                  <div class="bcol"><i style="height:62px"></i></div>
-                  <div class="bcol"><i style="height:63px"></i></div>
-                  <div class="bcol"><i style="height:60px"></i></div>
-                </div>
-                <div class="bx">
-                  <div><div class="t-micro">14.0</div><div class="t-micro muted">R1</div></div>
-                  <div><div class="t-micro">14.1</div><div class="t-micro muted">R2</div></div>
-                  <div><div class="t-micro">13.5</div><div class="t-micro muted">R3</div></div>
-                </div>
-
-                <div class="mt5"></div>
-                <div class="divider"></div>
                 <div class="mt4"></div>
-                <div class="cap"><span class="h">长序列 · 2048 上下文</span><span class="v warnc">末段降 7.6%</span></div>
+                <div class="divider"></div>
+                <div class="drow"><span class="k">模型加载</span><span class="v t-numsm">1.00 s</span></div>
+                <div class="drow"><span class="k">内存驻留</span><span class="v t-numsm">189 → 405 MB</span></div>
+              </div>
+
+              <div class="sh"><h3>长序列 · 2048 上下文</h3><span class="trail">256 token</span></div>
+              <div class="card pad">
+                <div class="cap"><span class="h">分段速度</span><span class="v warnc">末段降 7.6%</span></div>
                 <div class="mt3"></div>
                 <svg class="svg" viewBox="0 0 300 72" height="72" preserveAspectRatio="none" aria-label="长序列分段速度（深色）">
                   <line x1="0" y1="65" x2="300" y2="65" stroke="var(--line)" stroke-width="1"/>
@@ -1629,18 +1579,16 @@ footer.pagefoot b{color:var(--page-ink)}
                   <circle cx="296" cy="64" r="3" fill="var(--primary)"/>
                 </svg>
                 <div class="cap mt2"><span class="v">0</span><span class="v">256 token</span></div>
+                <div class="mt4"></div>
+                <div class="divider"></div>
                 <div class="mt3"></div>
+                <div class="cap"><span class="h">进程内存</span><span class="v">+14 MB</span></div>
+                <div class="mt2"></div>
                 <svg class="svg" viewBox="0 0 300 46" height="46" preserveAspectRatio="none" aria-label="进程内存采样（深色）">
                   <path d="M4,44 L77,30.4 L150,19.6 L223,14.1 L296,6 L296,44 L4,44 Z" fill="var(--primary)" opacity="0.18"/>
                   <polyline points="4,44 77,30.4 150,19.6 223,14.1 296,6" fill="none" stroke="var(--primary)" stroke-width="1.2" opacity="0.7"/>
                 </svg>
-                <div class="t-micro muted mt2">内存 740 → 754 MB（+14 MB）</div>
-              </div>
-
-              <div class="sh"><h3>建议配置</h3><span class="trail">4 条</span></div>
-              <div class="rec">
-                <div class="rrow"><span class="t-label rlabel">推理线程</span><span class="t-num rval">4 线程</span><span class="t-micro rtoggle">依据</span></div>
-                <p class="t-caption rreason">共 8 个可用核，建议 4 线程，留 1–2 核给系统与采样。</p>
+                <div class="t-micro muted mt2">740 → 754 MB</div>
               </div>
             </div>
           </div>
@@ -1648,9 +1596,9 @@ footer.pagefoot b{color:var(--page-ink)}
         </div>
       </div>
       <div class="figcap">
-        <div class="n">11b / 深色 · 跑分</div>
-        <h4>图表不描边，只靠主色和透明度</h4>
-        <p>深色下柱与线改用提亮后的主色，面积填充透明度从 14% 提到 18%，仍不加网格线；单位、标签统一用 muted，保证不刺眼但可读。</p>
+        <div class="n">11b / 深色 · 详情</div>
+        <h4>长图之外，图表只出现在详情页</h4>
+        <p>深色下折线与内存线加粗到 2px，面积填充 14% → 18%，仍不加网格线；柱与线统一用提亮后的主色，单位与标签用 muted。</p>
       </div>
     </div>
   </div>

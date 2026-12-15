@@ -274,16 +274,12 @@ fun DfMetricGrid(profile: DeviceProfile, benchmark: CpuBenchmarkResult) {
 
 /**
  * 结论卡：全页唯一有色底的卡。
- * 配置区只留「模型规模 / 量化档位」两格；线程与上下文从首屏撤掉，
- * 压成跑分区一行小字，信息不丢但不占结论区。数据仍来自 recommendation.items。
- * 三档结论除了换色，还带一个状态点 + 文字标签，避免只靠颜色区分。
+ * 配置区只留「模型规模 / 量化档位」两格；线程与上下文只出现在跑分区一行。
+ * 同一事实只写一次：状态点 + 「体检结论」标签、结论文案、两格配置、依据行互不复述。
+ * 三档结论不只靠颜色，状态点与文案同时变化。
  */
 @Composable
-fun DfVerdictCard(
-    recommendation: Recommendation,
-    profile: DeviceProfile,
-    benchmark: CpuBenchmarkResult
-) {
+fun DfVerdictCard(recommendation: Recommendation) {
     val colors = LocalDfColors.current
     val accent = when (recommendation.verdict) {
         Verdict.RUNNABLE -> colors.primary
@@ -319,19 +315,10 @@ fun DfVerdictCard(
                     .background(accent)
             )
             Spacer(Modifier.width(6.dp))
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(DfRadius.pill))
-                    .background(accent)
-                    .padding(horizontal = 10.dp, vertical = 4.dp)
-            ) {
-                Text(text = recommendation.verdict.label, style = DfType.label, color = colors.primaryOn)
-            }
-            Spacer(Modifier.weight(1f))
-            Text(text = "体检结论", style = DfType.micro, color = accent.copy(alpha = 0.7f))
+            Text(text = "体检结论", style = DfType.micro, color = accent.copy(alpha = 0.75f))
         }
 
-        Spacer(Modifier.height(DfSpace.s3))
+        Spacer(Modifier.height(DfSpace.s2))
         Text(text = recommendation.headline, style = DfType.h1, color = accent)
 
         Spacer(Modifier.height(DfSpace.s3))
@@ -370,24 +357,7 @@ fun DfVerdictCard(
         }
 
         Spacer(Modifier.height(DfSpace.s3))
-        Text(
-            text = recommendation.summary,
-            style = DfType.bodySm,
-            color = accent.copy(alpha = 0.86f)
-        )
-
-        Spacer(Modifier.height(DfSpace.s3))
         Box(Modifier.fillMaxWidth().height(1.dp).background(accent.copy(alpha = 0.18f)))
-        Spacer(Modifier.height(DfSpace.s2))
-        Text(
-            text = "依据：" + buildString {
-                append("${profile.cpuCores} 核")
-                append(" · ").append(Format.bytes(profile.availableRamBytes)).append(" 可用")
-                append(" · ").append(Format.decimal(benchmark.gflops)).append(" GFLOPS")
-            },
-            style = DfType.micro,
-            color = accent.copy(alpha = 0.78f)
-        )
     }
 }
 
