@@ -47,6 +47,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.devicefit.app.ui.screens.HomeScreen
+import com.devicefit.app.ui.screens.ModelRunConfig
+import com.devicefit.app.ui.screens.ModelRunConfigSaver
+import com.devicefit.app.ui.screens.ModelSettingsScreen
 import com.devicefit.app.ui.theme.Canvas
 import com.devicefit.app.ui.theme.Ink
 import com.devicefit.app.ui.theme.Line
@@ -79,8 +82,39 @@ fun DeviceFitApp(viewModel: DeviceFitViewModel = viewModel()) {
             state.phase == Phase.DONE && profile != null && benchmark != null && recommendation != null -> {
                 // P0：默认走新首页；旧长页 ResultScreen 原样保留，随时可回退。
                 var showLegacy by rememberSaveable { mutableStateOf(false) }
-                if (showLegacy) {
-                    ResultScreen(
+                // 06b：模型与参数页。选择只存在本层 UI state，尚未接进 ViewModel。
+                var showSettings by rememberSaveable { mutableStateOf(false) }
+                val recommendedConfig = remember(recommendation, state.model) {
+                    val engineThreads = recommendation.items
+                        .firstOrNull { it.title == "推理线程" }
+                        ?.value?.takeWhile { it.isDigit() }?.toIntOrNull() ?: 4
+                    val maxCtx = state.model?.let { RecommendationEngine.maxContext(profile, it) } ?: 0
+                    ModelRunConfig(
+                        threads = engineThreads,
+                        context = if (maxCtx in 1..2047) maxCtx else 2048
+                    )
+                }
+                var runConfig by rememberSaveable(stateSaver = ModelRunConfigSaver) {
+                    mutableStateOf(recommendedConfig)
+                }
+                val maxContextTokens = state.model
+                    ?.let { RecommendationEngine.maxContext(profile, it) } ?: 0
+                when {
+                    showSettings -> ModelSettingsScreen(
+                        model = state.model,
+                        availableRamBytes = profile.availableRamBytes,
+                        cpuCores = profile.cpuCores,
+                        maxContextTokens = maxContextTokens,
+                        recommended = recommendedConfig,
+                        initial = runConfig,
+                        onPickModel = { modelPicker.launch(arrayOf("*/*")) },
+                        onBack = { showSettings = false },
+                        onSave = { config ->
+                            runConfig = config
+                            showSettings = false
+                        }
+                    )
+                    showLegacy -> ResultScreen(
                         profile = profile,
                         benchmark = benchmark,
                         recommendation = recommendation,
@@ -101,8 +135,7 @@ fun DeviceFitApp(viewModel: DeviceFitViewModel = viewModel()) {
                         onRunBenchmark = viewModel::runBenchmark,
                         onRunLongBenchmark = viewModel::runLongBenchmark
                     )
-                } else {
-                    HomeScreen(
+                    else -> HomeScreen(
                         profile = profile,
                         benchmark = benchmark,
                         recommendation = recommendation,
@@ -112,6 +145,7 @@ fun DeviceFitApp(viewModel: DeviceFitViewModel = viewModel()) {
                         onRerun = viewModel::runCheck,
                         onPickModel = { modelPicker.launch(arrayOf("*/*")) },
                         onOpenBench = { showLegacy = true },
+                        onOpenSettings = { showSettings = true },
                         onOpenLegacy = { showLegacy = true }
                     )
                 }

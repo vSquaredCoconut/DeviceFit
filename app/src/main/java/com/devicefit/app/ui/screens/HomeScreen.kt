@@ -63,6 +63,7 @@ fun HomeScreen(
     onRerun: () -> Unit,
     onPickModel: () -> Unit,
     onOpenBench: () -> Unit,
+    onOpenSettings: () -> Unit,
     onOpenLegacy: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -122,6 +123,32 @@ fun HomeScreen(
             )
             if (index != configRows.lastIndex) {
                 Spacer(Modifier.height(DfSpace.s3))
+            }
+        }
+
+        DfSectionHeader(title = "运行配置")
+        DfCard {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onOpenSettings() }
+                    .padding(DfSpace.s4),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "模型与参数",
+                        style = DfType.h2,
+                        color = colors.ink
+                    )
+                    Spacer(Modifier.height(3.dp))
+                    Text(
+                        text = "线程 · 上下文 · 后端",
+                        style = DfType.caption,
+                        color = colors.muted
+                    )
+                }
+                Text(text = "›", style = DfType.h1, color = colors.primary)
             }
         }
 
