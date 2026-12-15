@@ -32,6 +32,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,6 +46,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.devicefit.app.ui.screens.HomeScreen
 import com.devicefit.app.ui.theme.Canvas
 import com.devicefit.app.ui.theme.Ink
 import com.devicefit.app.ui.theme.Line
@@ -74,28 +76,46 @@ fun DeviceFitApp(viewModel: DeviceFitViewModel = viewModel()) {
                 message = state.error ?: "未知错误",
                 onRetry = viewModel::runCheck
             )
-            state.phase == Phase.DONE && profile != null && benchmark != null && recommendation != null ->
-                ResultScreen(
-                    profile = profile,
-                    benchmark = benchmark,
-                    recommendation = recommendation,
-                    model = state.model,
-                    modelError = state.modelError,
-                    modelPath = state.modelPath,
-                    copying = state.copying,
-                    copyProgress = state.copyProgress,
-                    benchRunning = state.benchRunning,
-                    bench = state.bench,
-                    benchError = state.benchError,
-                    longRunning = state.longRunning,
-                    longRun = state.longRun,
-                    longError = state.longError,
-                    history = state.history,
-                    onRerun = viewModel::runCheck,
-                    onPickModel = { modelPicker.launch(arrayOf("*/*")) },
-                    onRunBenchmark = viewModel::runBenchmark,
-                    onRunLongBenchmark = viewModel::runLongBenchmark
-                )
+            state.phase == Phase.DONE && profile != null && benchmark != null && recommendation != null -> {
+                // P0：默认走新首页；旧长页 ResultScreen 原样保留，随时可回退。
+                var showLegacy by rememberSaveable { mutableStateOf(false) }
+                if (showLegacy) {
+                    ResultScreen(
+                        profile = profile,
+                        benchmark = benchmark,
+                        recommendation = recommendation,
+                        model = state.model,
+                        modelError = state.modelError,
+                        modelPath = state.modelPath,
+                        copying = state.copying,
+                        copyProgress = state.copyProgress,
+                        benchRunning = state.benchRunning,
+                        bench = state.bench,
+                        benchError = state.benchError,
+                        longRunning = state.longRunning,
+                        longRun = state.longRun,
+                        longError = state.longError,
+                        history = state.history,
+                        onRerun = viewModel::runCheck,
+                        onPickModel = { modelPicker.launch(arrayOf("*/*")) },
+                        onRunBenchmark = viewModel::runBenchmark,
+                        onRunLongBenchmark = viewModel::runLongBenchmark
+                    )
+                } else {
+                    HomeScreen(
+                        profile = profile,
+                        benchmark = benchmark,
+                        recommendation = recommendation,
+                        model = state.model,
+                        bench = state.bench,
+                        longRun = state.longRun,
+                        onRerun = viewModel::runCheck,
+                        onPickModel = { modelPicker.launch(arrayOf("*/*")) },
+                        onOpenBench = { showLegacy = true },
+                        onOpenLegacy = { showLegacy = true }
+                    )
+                }
+            }
             else -> LoadingScreen(state)
         }
     }
