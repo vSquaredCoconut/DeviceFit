@@ -1,0 +1,1206 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DeviceFit v0.8 · 界面改版提案与静态预览</title>
+<style>
+/* ============ tokens ============ */
+:root{
+  --bg:#F4F6F5; --surface:#FFFFFF; --surfaceAlt:#EDF1EF;
+  --line:#E4E9E7; --lineStrong:#CFD8D4;
+  --ink:#0F1A17; --ink2:#3A4744; --muted:#5C6B65;
+  --primary:#0B6B60; --primaryInk:#084E46; --primarySoft:#E7F3F0; --primaryLine:#BFDCD6;
+  --warn:#A65A0B; --warnSoft:#FDF3E3; --danger:#A82B22; --dangerSoft:#FBEDEB;
+  --frame:#111614; --doc:#ECEFED; --docInk:#0E1512; --docMuted:#54615B; --docCard:#FFFFFF; --docLine:#D9DFDC;
+  --shadow:0 22px 48px rgba(12,26,22,.16), 0 2px 6px rgba(12,26,22,.08);
+}
+body.dark, .dark-zone{
+  --bg:#0B1110; --surface:#121A18; --surfaceAlt:#18221F;
+  --line:#24312D; --lineStrong:#33443E;
+  --ink:#E6EEEA; --ink2:#B9C7C2; --muted:#93A39D;
+  --primary:#31C0AC; --primaryInk:#B7E7DE; --primarySoft:#0F2B27; --primaryLine:#1E4740;
+  --warn:#E0A458; --warnSoft:#241C0F; --danger:#F08A80; --dangerSoft:#2A1614;
+}
+body.dark{ --frame:#050908; --doc:#0A0F0E; --docInk:#E6EEEA; --docMuted:#8FA099; --docCard:#121A18; --docLine:#24312D; }
+body.dark .cfg-item{ background:rgba(255,255,255,.05); }
+.dark-zone .cfg-item{ background:rgba(255,255,255,.05); }
+
+*{box-sizing:border-box; -webkit-font-smoothing:antialiased}
+html,body{margin:0;padding:0}
+body{
+  background:var(--doc); color:var(--docInk);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Noto Sans CJK SC","Microsoft YaHei",sans-serif;
+  font-size:14px; line-height:1.6;
+}
+a{color:inherit}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.92em;background:rgba(127,127,127,.14);padding:1px 5px;border-radius:4px}
+
+/* ============ doc chrome ============ */
+.wrap{max-width:1620px;margin:0 auto;padding:44px 40px 90px}
+.doc-head{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-end;justify-content:space-between;border-bottom:1px solid var(--docLine);padding-bottom:22px}
+.doc-head h1{margin:0;font-size:30px;line-height:1.25;letter-spacing:-.02em;font-weight:800}
+.doc-head p{margin:8px 0 0;color:var(--docMuted);font-size:13.5px;max-width:74ch}
+.tag{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:700;letter-spacing:.05em;
+  background:var(--primarySoft);color:var(--primaryInk);border:1px solid var(--primaryLine);border-radius:999px;padding:5px 11px}
+.toggle{border:1px solid var(--docLine);background:var(--docCard);color:var(--docInk);border-radius:10px;
+  padding:10px 16px;font-size:12.5px;font-weight:600;cursor:pointer;font-family:inherit}
+.toggle:hover{border-color:var(--primary)}
+.nav{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
+.nav a{font-size:12px;font-weight:600;text-decoration:none;color:var(--docMuted);border:1px solid var(--docLine);
+  border-radius:999px;padding:6px 13px;background:var(--docCard)}
+.nav a:hover{color:var(--primary);border-color:var(--primary)}
+h2.sh{font-size:19px;letter-spacing:-.01em;margin:56px 0 6px;font-weight:800}
+p.sd{margin:0 0 22px;color:var(--docMuted);font-size:13px;max-width:90ch}
+
+/* ============ phone ============ */
+.frames{display:flex;flex-wrap:wrap;gap:38px;align-items:flex-start}
+.fig{width:390px}
+.fig .cap{margin-top:12px;font-size:12px;line-height:18px;color:var(--docMuted)}
+.fig .cap b{display:block;font-size:13px;color:var(--docInk);margin-bottom:3px;font-weight:700}
+.phone{width:390px;height:844px;background:var(--frame);border-radius:46px;padding:9px;box-shadow:var(--shadow);position:relative}
+.phone.sm{height:620px}
+.phone.tall{height:900px}
+.screen{width:100%;height:100%;background:var(--bg);border-radius:37px;overflow:hidden;position:relative;display:flex;flex-direction:column;color:var(--ink)}
+.scroll{flex:1;overflow-y:auto;scrollbar-width:none;-ms-overflow-style:none}
+.scroll::-webkit-scrollbar{display:none}
+.statusbar{height:34px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 24px;font-size:10.5px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums}
+.sbicons{display:flex;align-items:center;gap:5px}
+.sbicons i{display:block;background:var(--ink);border-radius:1px}
+.appbar{height:50px;flex:none;display:flex;align-items:center;gap:10px;padding:0 16px 0 20px}
+.logo{width:24px;height:24px;border-radius:7px;background:var(--primary);color:#fff;display:grid;place-items:center;font-size:9px;font-weight:800;flex:none}
+.appbar .name{font-size:14px;font-weight:700;letter-spacing:-.01em}
+.appbar .ver{font-size:10.5px;color:var(--muted);font-weight:600}
+.appbar .right{margin-left:auto;display:flex;align-items:center;gap:8px}
+.iconbtn{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:var(--surfaceAlt);color:var(--ink2);font-size:14px;font-weight:700}
+.back{font-size:18px;color:var(--ink2);width:22px}
+.ptitle{font-size:14.5px;font-weight:700}
+.content{padding:2px 20px 20px}
+.hasmargin{padding-bottom:110px}
+.device{font-size:16px;font-weight:700;letter-spacing:-.01em;line-height:22px}
+.sub{font-size:11.5px;line-height:16px;color:var(--muted);margin-top:2px}
+
+/* ============ verdict ============ */
+.verdict{margin-top:14px;background:var(--primarySoft);border:1px solid var(--primaryLine);border-radius:18px;padding:18px}
+.vhead{display:flex;align-items:center;justify-content:space-between}
+.pill{font-size:10.5px;font-weight:700;color:#fff;background:var(--primary);border-radius:999px;padding:4px 10px;letter-spacing:.03em}
+body.dark .pill, .dark-zone .pill{color:#04211D}
+.pill.warn{background:var(--warn)} .pill.danger{background:var(--danger)}
+.vlabel{font-size:10px;font-weight:700;letter-spacing:.09em;color:var(--primaryInk);opacity:.7}
+.vtitle{font-size:22px;line-height:29px;font-weight:800;color:var(--primaryInk);margin-top:12px;letter-spacing:-.015em}
+.cfg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}
+.cfg-item{background:rgba(255,255,255,.64);border-radius:10px;padding:9px 11px}
+.cfg-item .k{font-size:9.5px;font-weight:700;letter-spacing:.05em;color:var(--primaryInk);opacity:.62}
+.cfg-item .v{font-size:17px;line-height:22px;font-weight:700;color:var(--primaryInk);font-variant-numeric:tabular-nums;letter-spacing:-.01em;margin-top:2px}
+.vsum{font-size:12.5px;line-height:18px;color:var(--primaryInk);opacity:.82;margin-top:12px}
+.vevid{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid var(--primaryLine);
+  font-size:10.5px;color:var(--primaryInk);opacity:.78}
+.vevid b{font-weight:700}
+
+/* ============ sections ============ */
+.sec{display:flex;align-items:baseline;justify-content:space-between;margin:26px 0 10px}
+.sec h3{font-size:13px;font-weight:700;letter-spacing:.06em;color:var(--muted);margin:0}
+.sec a{font-size:11px;font-weight:600;color:var(--primary);text-decoration:none}
+
+/* ============ metric grid ============ */
+.mgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mcell{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:11px 12px}
+.mtop{display:flex;align-items:center;justify-content:space-between}
+.mk{font-size:10.5px;font-weight:700;letter-spacing:.04em;color:var(--muted)}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--primary)}
+.dot.warn{background:var(--warn)} .dot.danger{background:var(--danger)} .dot.none{background:var(--lineStrong)}
+.mv{font-size:15px;font-weight:700;line-height:20px;color:var(--ink);margin-top:6px;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.mv small{font-size:10px;font-weight:600;color:var(--muted);margin-left:3px}
+.track{height:4px;border-radius:2px;background:var(--surfaceAlt);margin-top:9px;overflow:hidden}
+.fill{height:100%;border-radius:2px;background:var(--primary)}
+.fill.warn{background:var(--warn)} .fill.danger{background:var(--danger)}
+
+/* ============ recommendation ============ */
+.rec{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:0 14px}
+.rec + .rec{margin-top:10px}
+.rec summary{list-style:none;display:flex;align-items:center;gap:10px;padding:12px 0;cursor:pointer}
+.rec summary::-webkit-details-marker{display:none}
+.rec .rk{font-size:11px;color:var(--muted);width:56px;flex:none;font-weight:600}
+.rec .rv{font-size:16px;font-weight:700;color:var(--primary);font-variant-numeric:tabular-nums}
+.rec .chev{margin-left:auto;color:var(--lineStrong);font-size:14px;transition:transform .18s}
+.rec[open] .chev{transform:rotate(90deg)}
+.rec .rsum{font-size:11.5px;line-height:17px;color:var(--ink2);padding-bottom:12px;margin-top:-5px}
+.rec .body{border-top:1px solid var(--line);padding:10px 0 12px}
+.rec .row{display:flex;gap:8px;font-size:11.5px;line-height:17px;color:var(--ink2);margin-bottom:5px}
+.rec .row b{flex:none;width:40px;font-size:10.5px;font-weight:700;color:var(--muted);letter-spacing:.04em}
+.rec .row span{flex:1}
+.rec .row span em{font-style:normal;font-variant-numeric:tabular-nums;font-weight:700;color:var(--ink)}
+
+/* ============ empty / dashed ============ */
+.empty{margin-top:10px;border:1px dashed var(--lineStrong);border-radius:14px;padding:16px;text-align:center;background:rgba(255,255,255,.42)}
+body.dark .empty, .dark-zone .empty{background:rgba(255,255,255,.02)}
+.empty .t{font-size:13px;font-weight:700;color:var(--primary)}
+.empty .d{font-size:11px;line-height:15px;color:var(--muted);margin-top:4px}
+
+/* ============ action bar ============ */
+.actionbar{position:absolute;left:0;right:0;bottom:0;display:flex;gap:10px;padding:10px 20px 24px;
+  background:var(--surface);border-top:1px solid var(--line)}
+.btn{flex:1;height:46px;border-radius:12px;border:1px solid transparent;display:grid;place-items:center;
+  font-size:13px;font-weight:700;font-family:inherit;cursor:default;letter-spacing:.01em}
+.btn.primary{background:var(--primary);color:#fff}
+body.dark .btn.primary, .dark-zone .btn.primary{color:#04211D}
+.btn.ghost{background:var(--surface);border-color:var(--line);color:var(--ink)}
+.btn.disabled{background:var(--surfaceAlt);border-color:var(--line);color:var(--muted)}
+
+/* ============ kpi / cards / charts ============ */
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px}
+.card.flush{padding:0}
+.kpi{display:grid;grid-template-columns:1fr 1fr 1fr;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:13px 0}
+.kpi > div{padding:0 13px;border-left:1px solid var(--line)}
+.kpi > div:first-child{border-left:0}
+.kpi .n{font-size:29px;line-height:33px;font-weight:700;color:var(--primary);font-variant-numeric:tabular-nums;letter-spacing:-.025em}
+.kpi .n.sm{font-size:19px;color:var(--ink);line-height:33px;letter-spacing:-.02em}
+.kpi .u{font-size:10px;font-weight:700;color:var(--muted);margin-top:1px;letter-spacing:.03em}
+.kpi .l{font-size:10.5px;color:var(--muted);margin-top:5px}
+.modelbar{display:flex;align-items:center;gap:10px;margin-top:6px}
+.modelbar .fname{font-size:12.5px;font-weight:700;color:var(--ink);max-width:230px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.modelbar .fmeta{font-size:10.5px;color:var(--muted);margin-top:1px}
+.linkbtn{font-size:10.5px;font-weight:700;color:var(--primary);margin-left:auto;flex:none}
+.chart{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 12px 8px}
+.chart .chead{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:6px}
+.chart .ct{font-size:11.5px;font-weight:700;color:var(--ink2)}
+.chart .cv{font-size:10.5px;font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums}
+.chart .cv.warn{color:var(--warn)}
+.rows{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:4px 14px}
+.mrow{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid var(--line);font-size:12px}
+.mrow:first-child{border-top:0}
+.mrow .l{color:var(--muted);flex:none;font-size:11.5px}
+.mrow .v{color:var(--ink);font-weight:700;font-variant-numeric:tabular-nums;text-align:right;font-size:12.5px}
+.mrow .v small{display:block;font-weight:500;color:var(--muted);font-size:10.5px;margin-top:1px}
+.hist{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
+.hist:first-child{border-top:0}
+.hist .t{font-size:10.5px;color:var(--muted);flex:none;font-variant-numeric:tabular-nums}
+.hist .m{font-size:11.5px;color:var(--ink2);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hist .s{font-size:12.5px;font-weight:700;color:var(--primary);font-variant-numeric:tabular-nums;flex:none}
+
+/* ============ progress / steps ============ */
+.pbar{height:4px;border-radius:2px;background:var(--surfaceAlt);overflow:hidden}
+.pbar i{display:block;height:100%;border-radius:2px;background:var(--primary)}
+.steps{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:6px 14px}
+.step{display:flex;gap:11px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line)}
+.step:first-child{border-top:0}
+.step .ic{width:18px;height:18px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:10px;font-weight:800;margin-top:1px}
+.step.done .ic{background:var(--primarySoft);color:var(--primary)}
+.step.now .ic{background:var(--primary);color:#fff}
+body.dark .step.now .ic, .dark-zone .step.now .ic{color:#04211D}
+.step.wait .ic{border:1px solid var(--lineStrong);color:transparent}
+.step .s1{font-size:12.5px;font-weight:600;color:var(--ink)}
+.step.wait .s1{color:var(--muted);font-weight:500}
+.step .s2{font-size:10.5px;color:var(--muted);margin-top:2px;font-variant-numeric:tabular-nums}
+.step .rt{margin-left:auto;font-size:10.5px;color:var(--muted);font-variant-numeric:tabular-nums;flex:none}
+
+/* ============ chat ============ */
+.chat{padding:6px 18px 100px}
+.sysmsg{font-size:12.5px;line-height:19px;color:var(--ink2);margin-bottom:12px}
+.msguser{background:var(--primary);color:#fff;border-radius:14px 14px 4px 14px;padding:10px 13px;font-size:12.5px;line-height:18px;
+  max-width:84%;margin-left:auto;margin-top:14px}
+body.dark .msguser, .dark-zone .msguser{color:#04211D}
+.msgai{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:13px 14px;margin-top:10px}
+.msgai .lead{font-size:13px;line-height:20px;font-weight:600;color:var(--ink)}
+.evid{background:var(--surfaceAlt);border-radius:10px;padding:10px 12px;margin-top:10px}
+.evid div{font-size:11.5px;line-height:18px;color:var(--ink2);font-variant-numeric:tabular-nums}
+.evid div:last-child{color:var(--ink);font-weight:600;margin-top:5px;padding-top:5px;border-top:1px dashed var(--lineStrong)}
+.acts{display:flex;gap:16px;margin-top:11px;font-size:11.5px;font-weight:700;color:var(--primary)}
+.chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}
+.chip{font-size:11px;font-weight:600;color:var(--primaryInk);background:var(--primarySoft);border:1px solid var(--primaryLine);
+  border-radius:999px;padding:6px 11px;white-space:nowrap}
+.offline{display:inline-flex;align-items:center;gap:5px;font-size:10px;font-weight:700;color:var(--primaryInk);
+  background:var(--primarySoft);border:1px solid var(--primaryLine);border-radius:999px;padding:4px 9px;letter-spacing:.02em}
+.inputbar{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;gap:9px;padding:9px 16px 24px;
+  background:var(--surface);border-top:1px solid var(--line)}
+.input{flex:1;height:38px;border-radius:19px;background:var(--surfaceAlt);display:flex;align-items:center;padding:0 14px;
+  font-size:11.5px;color:var(--muted)}
+.send{width:36px;height:36px;border-radius:50%;background:var(--primary);color:#fff;display:grid;place-items:center;font-size:14px;flex:none}
+body.dark .send, .dark-zone .send{color:#04211D}
+
+/* ============ report poster ============ */
+.poster-wrap{padding:18px 16px 26px;background:var(--surfaceAlt);height:100%;overflow-y:auto;scrollbar-width:none}
+.poster-wrap::-webkit-scrollbar{display:none}
+.poster{background:#fff;border-radius:12px;padding:16px;color:#0F1A17;box-shadow:0 6px 18px rgba(10,20,17,.10)}
+.poster .ptop{display:flex;align-items:center;gap:9px}
+.poster .plogo{width:34px;height:34px;border-radius:10px;background:#0B6B60;color:#fff;display:grid;place-items:center;font-size:12px;font-weight:800}
+.poster .pn{font-size:15px;font-weight:800;letter-spacing:-.02em}
+.poster .ps{font-size:9px;color:#5C6B65}
+.poster .pv{font-size:9px;color:#5C6B65;margin-left:auto}
+.poster .pdev{font-size:12px;font-weight:700;margin-top:12px}
+.poster .ptime{font-size:8.5px;color:#5C6B65;margin-top:1px}
+.pv-card{background:#E7F3F0;border-radius:12px;padding:12px;margin-top:10px}
+.pv-card .pillp{display:inline-block;font-size:8px;font-weight:800;color:#fff;background:#0B6B60;border-radius:999px;padding:2px 7px}
+.pv-card h4{margin:8px 0 0;font-size:15px;line-height:20px;color:#084E46;letter-spacing:-.02em}
+.pv-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:9px}
+.pv-grid div{background:rgba(255,255,255,.66);border-radius:7px;padding:6px 8px}
+.pv-grid .k{font-size:7.5px;font-weight:700;color:#084E46;opacity:.6}
+.pv-grid .v{font-size:12px;font-weight:800;color:#084E46;font-variant-numeric:tabular-nums;margin-top:1px}
+.pv-sum{font-size:8.5px;line-height:12px;color:#084E46;opacity:.8;margin-top:8px}
+.psh{font-size:9px;font-weight:800;letter-spacing:.08em;color:#5C6B65;margin:12px 0 6px}
+.p-metrics{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.p-metrics div{background:#F4F6F5;border-radius:7px;padding:6px 8px}
+.p-metrics .k{font-size:7.5px;color:#5C6B65;font-weight:700}
+.p-metrics .v{font-size:11px;font-weight:800;margin-top:1px;font-variant-numeric:tabular-nums}
+.p-chart{background:#F4F6F5;border-radius:8px;padding:8px}
+.p-row{display:flex;justify-content:space-between;font-size:8.5px;padding:5px 0;border-top:1px solid #E4E9E7}
+.p-row:first-child{border-top:0}
+.p-row .k{color:#5C6B65}
+.p-row .v{font-weight:700;font-variant-numeric:tabular-nums}
+.pfoot{font-size:7.5px;color:#5C6B65;text-align:center;margin-top:10px}
+
+/* ============ directions / tokens ============ */
+.dirs{display:flex;flex-wrap:wrap;gap:18px}
+.dir{flex:1 1 320px;background:var(--docCard);border:1px solid var(--docLine);border-radius:16px;padding:20px}
+.dir.pick{border-color:var(--primary);box-shadow:0 0 0 2px var(--primarySoft)}
+.dir h3{margin:0;font-size:16px;letter-spacing:-.01em}
+.dir .sub2{font-size:11.5px;color:var(--docMuted);margin-top:3px}
+.sw{display:flex;gap:0;margin:14px 0;border-radius:8px;overflow:hidden;height:34px}
+.sw i{flex:1}
+.dir ul{margin:12px 0 0;padding-left:18px;font-size:12.5px;line-height:1.75;color:var(--docMuted)}
+.dir ul b{color:var(--docInk)}
+.pick-tag{float:right;font-size:10.5px;font-weight:800;letter-spacing:.06em;color:#fff;background:var(--primary);border-radius:999px;padding:4px 10px}
+
+.tokgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.sk{background:var(--surfaceAlt);border-radius:6px;display:block}
+.tok{background:var(--docCard);border:1px solid var(--docLine);border-radius:12px;padding:12px 14px;display:flex;align-items:center;gap:11px}
+.tok .box{width:34px;height:34px;border-radius:9px;flex:none;border:1px solid rgba(0,0,0,.08)}
+.tok .nm{font-size:11.5px;font-weight:700}
+.tok .vl{font-size:10.5px;color:var(--docMuted);font-family:ui-monospace,monospace}
+table.tt{width:100%;border-collapse:collapse;font-size:12.5px;background:var(--docCard);border:1px solid var(--docLine);border-radius:12px;overflow:hidden}
+table.tt th,table.tt td{text-align:left;padding:9px 14px;border-bottom:1px solid var(--docLine)}
+table.tt th{font-size:11px;letter-spacing:.05em;color:var(--docMuted);font-weight:700;background:rgba(127,127,127,.05)}
+table.tt td:first-child{font-weight:600;white-space:nowrap}
+table.tt tr:last-child td{border-bottom:0}
+.note{font-size:12px;color:var(--docMuted);margin-top:10px;line-height:1.7}
+.kbd{display:inline-block;font-size:10.5px;font-family:ui-monospace,monospace;background:rgba(127,127,127,.14);border-radius:4px;padding:1px 5px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="doc-head">
+    <div>
+      <div class="tag">视觉审计 · 改版提案 · 不改源码</div>
+      <h1>DeviceFit v0.8 界面改版提案</h1>
+      <p>对当前 1219 行单页滚动结果页做视觉审计，给出 3 个可执行方向，并推荐其中 1 个落成设计 token 与屏幕级布局。下面所有手机框都是纯 HTML/CSS/SVG 静态预览，不构建 APK 即可查看；数据取自仓库 README 的真机记录（OPPO PHJ110 · 7.33 GFLOPS · 0.63B Q5_K_M · TG 13.9 / PP 34.2 / TTFT 3739 ms）。</p>
+    </div>
+    <button class="toggle" id="themeBtn">◐ 深色预览</button>
+  </div>
+
+  <div class="nav">
+    <a href="#audit">① 现状问题</a>
+    <a href="#dirs">② 三个方向</a>
+    <a href="#tokens">③ 设计 Token</a>
+    <a href="#frames">④ 屏幕预览</a>
+    <a href="#states">⑤ 状态与深色</a>
+    <a href="#plan">⑥ 落地计划</a>
+  </div>
+
+  <h2 class="sh" id="audit">① 现状：问题不在"不好看"，在没有层级</h2>
+  <p class="sd">当前是一页 3200–3600 dp 的长滚动，9 个区块共用同一种 11sp 灰色小标题、同一种白卡、同一种三行文本表。结论、证据、操作三类信息权重几乎相等，首屏只装得下"结论 + 两行设备参数"。</p>
+
+  <div class="dirs">
+    <div class="dir">
+      <h3>1 · 首屏只看到结论，没有证据</h3>
+      <ul>
+        <li>结论卡把四个配置拼成一行 <b>「0.63B · Q5_K_M · 4 线程 · 32768 上下文」</b>，没有标签，首次阅读要解码。</li>
+        <li>下面是 6 行设备参数表，用户滑 4 屏才看到跑分。</li>
+        <li><b>改法</b>：2×2 配置格 + 一行"依据"，首屏同时给结论与依据。</li>
+      </ul>
+    </div>
+    <div class="dir">
+      <h3>2 · 最有说服力的数据被拼成了字符串</h3>
+      <ul>
+        <li>3 轮速度、4 段速度、5 个 RSS 采样点，现在都是 11sp 文本：<b>「13.8 / 13.5 / 13.2 / 12.8（降 7.6%）」</b>。</li>
+        <li>这恰好是证明"越生成越慢"的唯一硬证据。</li>
+        <li><b>改法</b>：Canvas 自绘柱状 / 折线 / 面积，不引图表库。</li>
+      </ul>
+    </div>
+    <div class="dir">
+      <h3>3 · 状态设计是空白</h3>
+      <ul>
+        <li>跑分 20–30 秒只有不确定进度条；禁用按钮没有 disabled 配色（青底浅字，像样式坏了）。</li>
+        <li>采集单点失败会整页报错，与 <code>design.md</code>"单点失败不影响报告"冲突。</li>
+        <li><b>改法</b>：步骤列表 + 确定性进度 + 局部降级。</li>
+      </ul>
+    </div>
+  </div>
+
+  <p class="note">详细审计（含代码行号、严重度、影响、改法）见同目录 <b>README.md §1</b>。共 6 类 16 项：信息架构、结论卡、指标表、建议卡、跑分/长序列、报告长图、空态/加载/错误、深色与无障碍。</p>
+
+  <h2 class="sh" id="dirs">② 三个可执行方向</h2>
+  <p class="sd">三个方向都满足硬约束：不引第三方图表库、不引字体文件、单色强调、minSdk 24、无网络。</p>
+  <div class="dirs">
+    <div class="dir">
+      <h3>A · 仪表盘 Instrument</h3>
+      <div class="sub2">深色近黑 + 发光青 + 等宽数字</div>
+      <div class="sw"><i style="background:#0B0F0E"></i><i style="background:#131A18"></i><i style="background:#35E0C8"></i><i style="background:#F5A524"></i><i style="background:#FF6B5E"></i><i style="background:#C8D6D1"></i></div>
+      <ul>
+        <li><b>气质</b>：硬核工程仪表，答辩第一眼强，README 截图抓眼。</li>
+        <li><b>代价</b>：小字在低端 LCD 上可读性下降；长图/微信传播需要另做浅色版；现有 20+ 硬编码浅色需全量替换；发光/扫描线在 60Hz 机型易掉帧。</li>
+      </ul>
+    </div>
+    <div class="dir pick">
+      <span class="pick-tag">推荐</span>
+      <h3>B · 临床报告 Clinical</h3>
+      <div class="sub2">纸感浅底 + 单一深青 + 严格字阶与网格</div>
+      <div class="sw"><i style="background:#F4F6F5"></i><i style="background:#FFFFFF"></i><i style="background:#0B6B60"></i><i style="background:#E7F3F0"></i><i style="background:#A65A0B"></i><i style="background:#A82B22"></i></div>
+      <ul>
+        <li><b>气质</b>：专业、可信，和"体检"隐喻一致；截图传播友好。</li>
+        <li><b>代价</b>：不"炫"，质感全靠对齐与留白；青色克制后缺少视觉爆点；长图需同步一套。</li>
+      </ul>
+    </div>
+    <div class="dir">
+      <h3>C · 对话优先 Chat-first</h3>
+      <div class="sub2">首页即对话，结果以卡片消息插入</div>
+      <div class="sw"><i style="background:#F4F6F5"></i><i style="background:#E7F3F0"></i><i style="background:#0B6B60"></i><i style="background:#3A4744"></i><i style="background:#CFD8D4"></i><i style="background:#FFFFFF"></i></div>
+      <ul>
+        <li><b>气质</b>：最 AI-Native，演示脚本最好讲。</li>
+        <li><b>代价</b>：信息密度低（6 项参数、4 条建议要折叠）；表格/长图不适合对话流；离线无 LLM，"AI"实为模板匹配，容易被追问；工期最长。</li>
+      </ul>
+    </div>
+  </div>
+  <p class="note"><b>推荐 B 做骨架</b>，吸收 A 的等宽数字与阈值参考带，把 C 的"诊断"降级为<b>独立 Tab 而不是首页</b>——这样既保留了"能追问"的叙事，又不牺牲首屏信息密度与跑分页的表格结构。</p>
+
+  <h2 class="sh" id="tokens">③ 设计 Token（推荐方向 B）</h2>
+  <p class="sd">颜色语义化，明暗两套只换值不换名；数字统一 tabular（Compose 里就是 <code>fontFeatureSettings = "tnum"</code>，系统字体自带，零体积成本）。</p>
+
+  <div class="tokgrid">
+    <div class="tok"><div class="box" style="background:#0B6B60"></div><div><div class="nm">primary · 主色</div><div class="vl">#0B6B60 · 6.3:1</div></div></div>
+    <div class="tok"><div class="box" style="background:#E7F3F0"></div><div><div class="nm">primarySoft · 结论底</div><div class="vl">#E7F3F0</div></div></div>
+    <div class="tok"><div class="box" style="background:#F4F6F5"></div><div><div class="nm">bg · 页面底</div><div class="vl">#F4F6F5</div></div></div>
+    <div class="tok"><div class="box" style="background:#FFFFFF"></div><div><div class="nm">surface · 卡片</div><div class="vl">#FFFFFF</div></div></div>
+    <div class="tok"><div class="box" style="background:#EDF1EF"></div><div><div class="nm">surfaceAlt · 依据块</div><div class="vl">#EDF1EF</div></div></div>
+    <div class="tok"><div class="box" style="background:#E4E9E7"></div><div><div class="nm">line · 1px 描边</div><div class="vl">#E4E9E7</div></div></div>
+    <div class="tok"><div class="box" style="background:#0F1A17"></div><div><div class="nm">ink · 主文本</div><div class="vl">#0F1A17 · 16.4:1</div></div></div>
+    <div class="tok"><div class="box" style="background:#3A4744"></div><div><div class="nm">ink2 · 正文</div><div class="vl">#3A4744 · 9.6:1</div></div></div>
+    <div class="tok"><div class="box" style="background:#5C6B65"></div><div><div class="nm">muted · 弱化</div><div class="vl">#5C6B65 · 5.4:1</div></div></div>
+    <div class="tok"><div class="box" style="background:#A65A0B"></div><div><div class="nm">warn · 注意</div><div class="vl">#A65A0B · 4.9:1</div></div></div>
+    <div class="tok"><div class="box" style="background:#A82B22"></div><div><div class="nm">danger · 风险</div><div class="vl">#A82B22 · 5.9:1</div></div></div>
+    <div class="tok"><div class="box" style="background:#31C0AC"></div><div><div class="nm">dark primary</div><div class="vl">#31C0AC</div></div></div>
+  </div>
+
+  <div style="margin-top:18px;overflow-x:auto">
+  <table class="tt">
+    <tr><th>Token</th><th>字号 / 行高 / 字重</th><th>用途</th></tr>
+    <tr><td>display</td><td>34 / 38 / 700 · tnum</td><td>跑分页主 KPI</td></tr>
+    <tr><td>h1</td><td>22 / 29 / 700</td><td>结论标题</td></tr>
+    <tr><td>h2</td><td>15 / 21 / 600</td><td>卡片标题、机型</td></tr>
+    <tr><td>h3</td><td>13 / 18 / 700 · +0.06em</td><td>区块标题</td></tr>
+    <tr><td>body / bodySm</td><td>13 / 20 · 12.5 / 18</td><td>正文、摘要、对话</td></tr>
+    <tr><td>caption / label / micro</td><td>12 / 17 · 11 / 15 · 10.5 / 14</td><td>注释、指标标签、单位</td></tr>
+  </table>
+  </div>
+  <p class="note">间距只允许 4 / 8 / 12 / 16 / 20 / 24 / 32；圆角 14（卡片）、18（结论卡）、999（胶囊）、12（按钮）；无阴影，只用 1px 描边——低端机少一层绘制。动效只有 120 / 180 / 240 ms 三档，只用于入场与数字，跑分进度除外。</p>
+
+  <h2 class="sh" id="frames">④ 屏幕预览</h2>
+  <p class="sd">左起：现状对照 → 结论首屏 → 指标与建议 → 跑分详情 → 跑分进行中 → AI 诊断 → 报告长图。手机框内可滚动，右上角开关可整体切深色。</p>
+
+  <style>
+  /* legacy v0.8 复刻（固定浅色，用于对照） */
+  .old{background:#F5F6F8;color:#111827;height:100%;padding:18px 20px 32px;overflow-y:auto;scrollbar-width:none;font-family:inherit}
+  .old::-webkit-scrollbar{display:none}
+  .o-head{display:flex;align-items:center;gap:10px}
+  .o-logo{width:38px;height:38px;border-radius:11px;background:#0F766E;color:#fff;display:grid;place-items:center;font-size:14px;font-weight:900;flex:none}
+  .o-name{font-size:18px;font-weight:700;line-height:22px}
+  .o-tag{font-size:11px;color:#6B7280}
+  .o-ver{font-size:11px;color:#6B7280;margin-left:auto}
+  .o-dev{font-size:15px;font-weight:600;margin-top:14px}
+  .o-meta{font-size:11.5px;color:#6B7280;margin-top:2px}
+  .o-verdict{background:#E6F7F4;border-radius:20px;padding:20px;margin-top:16px}
+  .o-pillrow{display:flex;align-items:center;justify-content:space-between}
+  .o-pill{background:#0F766E;color:#fff;font-size:11px;font-weight:700;border-radius:999px;padding:4px 10px}
+  .o-vlabel{font-size:11px;color:rgba(15,118,110,.7)}
+  .o-vtitle{font-size:22px;line-height:28px;font-weight:700;color:#0F766E;margin-top:14px}
+  .o-vsum{font-size:13px;line-height:19px;color:rgba(15,118,110,.86);margin-top:8px}
+  .o-vcore{font-size:12.5px;font-weight:600;color:#0F766E;margin-top:14px}
+  .o-sec{font-size:11px;font-weight:700;letter-spacing:.8px;color:#6B7280;margin:22px 0 10px}
+  .o-panel{background:#fff;border:1px solid #E5E7EB;border-radius:16px;padding:6px 16px}
+  .o-row{display:flex;gap:0;padding:9px 0;border-bottom:1px solid #E5E7EB}
+  .o-row:last-child{border-bottom:0}
+  .o-lab{width:58px;flex:none;font-size:11.5px;color:#6B7280;padding-top:2px}
+  .o-val{font-size:13.5px;line-height:19px;font-weight:500;color:#111827}
+  .o-det{font-size:11.5px;line-height:16px;color:#6B7280;margin-top:2px}
+  .o-big{font-size:32px;line-height:34px;font-weight:700;color:#0F766E}
+  .o-unit{font-size:11px;color:#6B7280}
+  .o-tier{background:#E6F7F4;color:#0F766E;font-size:11px;font-weight:700;border-radius:999px;padding:5px 10px}
+  .o-bar{height:6px;border-radius:3px;background:#E5E7EB;margin-top:12px;overflow:hidden}
+  .o-bar i{display:block;height:100%;background:#0F766E;border-radius:3px}
+  .o-note{font-size:11.5px;color:#6B7280;line-height:16px;margin-top:6px}
+  .o-fade{position:absolute;left:0;right:0;bottom:0;height:72px;background:linear-gradient(transparent,#F5F6F8 78%);pointer-events:none}
+  .o-stamp{position:absolute;right:16px;bottom:14px;font-size:9.5px;font-weight:700;color:#9CA3AF;letter-spacing:.04em}
+  </style>
+
+  <div class="frames">
+
+    <!-- ============ 0. 现状 ============ -->
+    <div class="fig">
+      <div class="phone">
+        <div class="screen">
+          <div class="statusbar"><span>9:41</span><div class="sbicons"><i style="width:13px;height:8px"></i><i style="width:9px;height:8px"></i><i style="width:16px;height:8px;border-radius:2px"></i></div></div>
+          <div class="old">
+            <div class="o-head">
+              <div class="o-logo">DF</div>
+              <div><div class="o-name">DeviceFit</div><div class="o-tag">端侧大模型设备体检</div></div>
+              <div class="o-ver">v0.8</div>
+            </div>
+            <div class="o-dev">OPPO PHJ110</div>
+            <div class="o-meta">报告时间 2026-12-15 13:04 · Android 13 (API 33)</div>
+
+            <div class="o-verdict">
+              <div class="o-pillrow"><span class="o-pill">可以跑</span><span class="o-vlabel">体检结论</span></div>
+              <div class="o-vtitle">这个模型可以在这台手机上跑</div>
+              <div class="o-vsum">按文件实测 0.63B Q5_K_M，权重 0.5 GB，本机可用 1.9 GB；建议按下方参数启动，实际 token/s 仍需推理引擎实测。</div>
+              <div class="o-vcore">0.63B · Q5_K_M · 4 线程 · 32768 上下文</div>
+            </div>
+
+            <div class="o-sec">体检结果</div>
+            <div class="o-panel">
+              <div class="o-row"><div class="o-lab">内存</div><div><div class="o-val">5.5 GB 总 / 1.9 GB 可用</div><div class="o-det">系统未标记为低内存设备</div></div></div>
+              <div class="o-row"><div class="o-lab">处理器</div><div><div class="o-val">8 核可用 · 最高 2.20 GHz</div><div class="o-det">4×2.20 GHz + 4×2.00 GHz｜8 个物理核</div></div></div>
+              <div class="o-row"><div class="o-lab">GPU</div><div><div class="o-val">Mali-G57 MC2</div><div class="o-det">Vulkan 1.1（level 1）｜GLES 3.2</div></div></div>
+              <div class="o-row"><div class="o-lab">存储</div><div><div class="o-val">78.4 GB 可用 / 106.7 GB 总</div><div class="o-det">应用数据分区（/data）</div></div></div>
+            </div>
+
+            <div class="o-sec">CPU 算力</div>
+            <div class="o-panel" style="padding:14px 16px">
+              <div style="display:flex;align-items:flex-end">
+                <div style="flex:1"><div class="o-big">7.33</div><div class="o-unit">GFLOPS · 多线程浮点</div></div>
+                <div class="o-tier">较高档</div>
+              </div>
+              <div class="o-bar"><i style="width:73%"></i></div>
+              <div class="o-note">8 线程 · 每线程 143M 次迭代 · 2502 ms</div>
+              <div class="o-note">单线程 1.91 GFLOPS · 并行扩展 3.8×｜可尝试 3B Q4</div>
+            </div>
+
+            <div class="o-sec">建议配置</div>
+            <div class="o-panel" style="padding:16px">
+              <div style="display:flex;align-items:center"><div style="flex:1;font-size:11.5px;color:#6B7280">模型规模</div><div style="font-size:18px;font-weight:700;color:#0F766E">0.63B</div></div>
+              <div style="font-size:12px;line-height:18px;color:#4B5563;margin-top:8px">文件声明 0.63B（qwen2 架构），参数量 630,000,000，权重占 0.45 GB（文件 0.46 GB）。以上为文件实测值，不再是档位近似。</div>
+            </div>
+            <div class="o-fade"></div>
+            <div class="o-stamp">↓ 还有 7 个区块</div>
+          </div>
+        </div>
+      </div>
+      <div class="cap"><b>现状 v0.8（结构复刻）</b>一页到底：结论 → 6 行参数表 → 算力 → 4 张建议卡 → 模型 → 跑分 → 长序列 → 历史 → 瓶颈。跑分在第 7 段，约 4 屏之后。</div>
+    </div>
+
+    <!-- ============ 1. 结论首屏 ============ -->
+    <div class="fig">
+      <div class="phone">
+        <div class="screen">
+          <div class="statusbar"><span>9:41</span><div class="sbicons"><i style="width:13px;height:8px"></i><i style="width:9px;height:8px"></i><i style="width:16px;height:8px;border-radius:2px"></i></div></div>
+          <div class="appbar">
+            <div class="logo">DF</div>
+            <div><div class="name">DeviceFit</div></div>
+            <div class="right"><span class="ver">v0.8</span><div class="iconbtn">↻</div></div>
+          </div>
+          <div class="scroll">
+            <div class="content hasmargin">
+              <div class="device">OPPO PHJ110</div>
+              <div class="sub">报告时间 12-15 13:04 · Android 13 (API 33) · arm64-v8a</div>
+
+              <div class="verdict">
+                <div class="vhead"><span class="pill">可以跑</span><span class="vlabel">体检结论</span></div>
+                <div class="vtitle">这个模型可以在这台手机上跑</div>
+                <div class="cfg">
+                  <div class="cfg-item"><div class="k">模型规模</div><div class="v">0.63B</div></div>
+                  <div class="cfg-item"><div class="k">量化档位</div><div class="v">Q5_K_M</div></div>
+                  <div class="cfg-item"><div class="k">推理线程</div><div class="v">4 线程</div></div>
+                  <div class="cfg-item"><div class="k">上下文长度</div><div class="v">32768</div></div>
+                </div>
+                <div class="vsum">按文件实测 0.63B，权重 463 MB，本机可用 1.87 GB；建议按上方参数启动，实际 token/s 以下方真机跑分为准。</div>
+                <div class="vevid"><span>依据：<b>8 核</b> · <b>1.87 GB</b> 可用 · <b>7.33</b> GFLOPS</span><span>查看推导 ›</span></div>
+              </div>
+
+              <div class="sec"><h3>关键指标</h3><a href="#frames">全部 6 项</a></div>
+              <div class="mgrid">
+                <div class="mcell">
+                  <div class="mtop"><span class="mk">内存</span><span class="dot warn"></span></div>
+                  <div class="mv">1.87<small>/ 5.5 GB</small></div>
+                  <div class="track"><i class="fill warn" style="width:34%"></i></div>
+                </div>
+                <div class="mcell">
+                  <div class="mtop"><span class="mk">处理器</span><span class="dot"></span></div>
+                  <div class="mv">8 核<small>2.20 GHz</small></div>
+                  <div class="track"><i class="fill" style="width:72%"></i></div>
+                </div>
+                <div class="mcell">
+                  <div class="mtop"><span class="mk">GPU</span><span class="dot none"></span></div>
+                  <div class="mv" style="font-size:13px">Mali-G57 MC2</div>
+                  <div class="track"><i class="fill" style="width:46%"></i></div>
+                </div>
+                <div class="mcell">
+                  <div class="mtop"><span class="mk">存储</span><span class="dot"></span></div>
+                  <div class="mv">78.4<small>GB 可用</small></div>
+                  <div class="track"><i class="fill" style="width:73%"></i></div>
+                </div>
+                <div class="mcell">
+                  <div class="mtop"><span class="mk">系统</span><span class="dot"></span></div>
+                  <div class="mv" style="font-size:13px">API 33<small>64 位</small></div>
+                  <div class="track"><i class="fill" style="width:100%"></i></div>
+                </div>
+                <div class="mcell">
+                  <div class="mtop"><span class="mk">芯片</span><span class="dot"></span></div>
+                  <div class="mv" style="font-size:13px">MT6833V/ZA</div>
+                  <div class="track"><i class="fill" style="width:100%"></i></div>
+                </div>
+              </div>
+
+              <div class="sec"><h3>建议配置</h3><a href="#">查看全部 4 条 ›</a></div>
+              <details class="rec" open>
+                <summary><span class="rk">模型规模</span><span class="rv">0.63B</span><span class="chev">›</span></summary>
+                <div class="rsum">文件实测值，不再走档位估算</div>
+                <div class="body">
+                  <div class="row"><b>实测</b><span>qwen2 · 630M 参数 · 权重 <em>463 MB</em></span></div>
+                  <div class="row"><b>阈值</b><span>1.5B Q4 需 ≥ 1.0 GB 可用，本机 1.87 GB 可满足</span></div>
+                  <div class="row"><b>结论</b><span>按文件实测参数启动，不额外估算</span></div>
+                </div>
+              </details>
+              <details class="rec">
+                <summary><span class="rk">量化档位</span><span class="rv">Q5_K_M</span><span class="chev">›</span></summary>
+                <div class="rsum">权重 463 MB，占可用内存 24%</div>
+              </details>
+              <details class="rec">
+                <summary><span class="rk">推理线程</span><span class="rv">4 线程</span><span class="chev">›</span></summary>
+                <div class="rsum">8 核中留 2–4 核给系统与采样</div>
+              </details>
+              <details class="rec">
+                <summary><span class="rk">上下文</span><span class="rv">32768</span><span class="chev">›</span></summary>
+                <div class="rsum">KV 12 MB / 1K token，受文件原生上限约束</div>
+              </details>
+
+              <div class="empty">
+                <div class="t">＋ 选择 .gguf 模型（可选）</div>
+                <div class="d">用真实参数量与量化替换估算，并算出本机能开多大上下文</div>
+              </div>
+            </div>
+          </div>
+          <div class="actionbar">
+            <div class="btn primary">开始跑分</div>
+            <div class="btn ghost">导出报告</div>
+          </div>
+        </div>
+      </div>
+      <div class="cap"><b>① 结论首屏</b>结论卡是唯一有色底的卡；4 个配置值各带标签，配 2×3 指标网格与状态点。<b>跑分/导出常驻底部</b>，不再滑到页尾。首屏即可看完"能不能跑 + 跑多大 + 依据"。</div>
+    </div>
+
+    <!-- ============ 2. 指标与建议 ============ -->
+    <div class="fig">
+      <div class="phone">
+        <div class="screen">
+          <div class="statusbar"><span>9:41</span><div class="sbicons"><i style="width:13px;height:8px"></i><i style="width:9px;height:8px"></i><i style="width:16px;height:8px;border-radius:2px"></i></div></div>
+          <div class="appbar">
+            <div class="logo">DF</div>
+            <div><div class="name">DeviceFit</div></div>
+            <div class="right"><span class="ver">v0.8</span><div class="iconbtn">↻</div></div>
+          </div>
+          <div class="scroll">
+            <div class="content hasmargin">
+              <div class="sec" style="margin-top:4px"><h3>建议配置</h3><a href="#">4 条 · 均含依据</a></div>
+
+              <details class="rec">
+                <summary><span class="rk">模型规模</span><span class="rv">0.63B</span><span class="chev">›</span></summary>
+                <div class="rsum">文件实测值，不再走档位估算</div>
+              </details>
+              <details class="rec" open>
+                <summary><span class="rk">推理线程</span><span class="rv">4 线程</span><span class="chev">›</span></summary>
+                <div class="rsum">8 核中留 4 核给系统与采样</div>
+                <div class="body">
+                  <div class="row"><b>实测</b><span>8 个可用核，4 个性能核（2.20 GHz），并行扩展 <em>3.8×</em></span></div>
+                  <div class="row"><b>阈值</b><span>0.5B 级别或总内存 &lt; 3.5 GB 时上限 2 线程，其余上限 4</span></div>
+                  <div class="row"><b>结论</b><span>取 4 线程；再多会被小核同步点拖慢</span></div>
+                </div>
+              </details>
+              <details class="rec" open>
+                <summary><span class="rk">上下文</span><span class="rv">32768</span><span class="chev">›</span></summary>
+                <div class="rsum">KV 12 MB / 1K token，受文件原生上限约束</div>
+                <div class="body">
+                  <div class="row"><b>可用</b><span>1.87 GB × 60% = <em>1.12 GB</em> 预算</span></div>
+                  <div class="row"><b>扣除</b><span>权重 463 MB + 运行时 300 MB</span></div>
+                  <div class="row"><b>剩余</b><span><em>0.38 GB</em> ÷ 12 MB/1K ≈ 31K token，文件上限 32768 封顶</span></div>
+                </div>
+              </details>
+              <details class="rec">
+                <summary><span class="rk">量化档位</span><span class="rv">Q5_K_M</span><span class="chev">›</span></summary>
+                <div class="rsum">权重 463 MB，占可用内存 24%</div>
+              </details>
+
+              <div class="sec"><h3>模型文件</h3><a href="#">更换 ›</a></div>
+              <div class="card flush" style="padding:2px 14px">
+                <div class="mrow"><span class="l">文件</span><span class="v" style="font-size:11.5px">qwen2.5-0.5b-instruct-q4_k_m.gguf<small>qwen2 · Q5_K_M · 463 MB（元数据与文件名不一致）</small></span></div>
+                <div class="mrow"><span class="l">结构</span><span class="v">24 层 · 14 头<small>KV 头 2 · head_dim 64 · 原生上下文 32768</small></span></div>
+                <div class="mrow"><span class="l">KV cache</span><span class="v">12 MB <small>每 1K token（FP16）</small></span></div>
+              </div>
+
+              <div class="sec"><h3>风险与瓶颈</h3><a href="#">2 项</a></div>
+              <div class="card" style="padding:4px 14px">
+                <div class="mrow" style="align-items:flex-start"><span class="dot warn" style="margin-top:5px;flex:none"></span><span class="l" style="flex:1;color:var(--ink2);font-size:11.5px;line-height:17px">可用内存 1.87 GB，装 1.5B Q4（1.0 GB）后余量不足 1.5 倍，系统回收风险存在。</span></div>
+                <div class="mrow" style="align-items:flex-start"><span class="dot none" style="margin-top:5px;flex:none"></span><span class="l" style="flex:1;color:var(--ink2);font-size:11.5px;line-height:17px">ROM 未暴露 thermal zone，温度不可读，长跑降频无法直接观测。</span></div>
+              </div>
+
+              <div class="sec"><h3>本机历史</h3><a href="#">全部 20 条 ›</a></div>
+              <div class="card flush" style="padding:2px 14px">
+                <div class="hist"><span class="t">12-15 13:04</span><span class="m">qwen2.5-0.5b · Q5_K_M</span><span class="s">13.9 tok/s</span></div>
+                <div class="hist"><span class="t">12-15 12:58</span><span class="m">qwen2.5-0.5b · 2048 上下文</span><span class="s">13.4 tok/s</span></div>
+              </div>
+            </div>
+          </div>
+          <div class="actionbar">
+            <div class="btn primary">开始跑分</div>
+            <div class="btn ghost">导出报告</div>
+          </div>
+        </div>
+      </div>
+      <div class="cap"><b>② 指标与建议（同页下半）</b>每条建议是「实测 / 阈值 / 结论」三行，展开后能看到从可用内存到上下文上限的完整推导链；风险从大段「•」列表改为带状态点的两行。</div>
+    </div>
+
+    <!-- ============ 3. 跑分详情 ============ -->
+    <div class="fig">
+      <div class="phone">
+        <div class="screen">
+          <div class="statusbar"><span>9:41</span><div class="sbicons"><i style="width:13px;height:8px"></i><i style="width:9px;height:8px"></i><i style="width:16px;height:8px;border-radius:2px"></i></div></div>
+          <div class="appbar">
+            <span class="back">‹</span>
+            <span class="ptitle">真机跑分</span>
+            <div class="right"><span class="offline">llama.cpp · CPU</span></div>
+          </div>
+          <div class="scroll">
+            <div class="content hasmargin">
+              <div class="modelbar">
+                <div style="min-width:0">
+                  <div class="fname">qwen2.5-0.5b-instruct-q4_k_m.gguf</div>
+                  <div class="fmeta">Q5_K_M · 0.63B · 4 线程 · 3 轮</div>
+                </div>
+                <span class="linkbtn">换模型</span>
+              </div>
+
+              <div class="kpi" style="margin-top:14px">
+                <div><div class="n">13.9</div><div class="u">TOK/S</div><div class="l">生成</div></div>
+                <div><div class="n sm">34.2</div><div class="u">TOK/S</div><div class="l">处理</div></div>
+                <div><div class="n sm">3739</div><div class="u">MS</div><div class="l">首 token</div></div>
+              </div>
+
+              <div class="sec"><h3>各轮生成速度</h3><span style="font-size:10.5px;color:var(--muted);font-weight:700">波动 ±4.9%</span></div>
+              <div class="chart">
+                <svg viewBox="0 0 320 112" width="100%" height="112" role="img" aria-label="三轮生成速度柱状图">
+                  <line x1="8" y1="84" x2="312" y2="84" stroke="var(--line)" stroke-width="1"/>
+                  <line x1="8" y1="25" x2="312" y2="25" stroke="var(--lineStrong)" stroke-width="1" stroke-dasharray="3 3"/>
+                  <text x="10" y="20" font-size="8" fill="var(--muted)">均值 13.9</text>
+                  <rect x="46" y="27" width="36" height="57" rx="4" fill="var(--primary)"/>
+                  <rect x="142" y="26" width="36" height="58" rx="4" fill="var(--primary)"/>
+                  <rect x="238" y="30" width="36" height="54" rx="4" fill="var(--primary)"/>
+                  <text x="64" y="21" font-size="9" font-weight="700" fill="var(--ink)" text-anchor="middle">14.0</text>
+                  <text x="160" y="20" font-size="9" font-weight="700" fill="var(--ink)" text-anchor="middle">14.1</text>
+                  <text x="256" y="24" font-size="9" font-weight="700" fill="var(--ink)" text-anchor="middle">13.5</text>
+                  <text x="64" y="97" font-size="9" fill="var(--muted)" text-anchor="middle">R1</text>
+                  <text x="160" y="97" font-size="9" fill="var(--muted)" text-anchor="middle">R2</text>
+                  <text x="256" y="97" font-size="9" fill="var(--muted)" text-anchor="middle">R3</text>
+                  <text x="64" y="109" font-size="7.5" fill="var(--muted)" text-anchor="middle">34.0 / 3763</text>
+                  <text x="160" y="109" font-size="7.5" fill="var(--muted)" text-anchor="middle">34.3 / 3731</text>
+                  <text x="256" y="109" font-size="7.5" fill="var(--muted)" text-anchor="middle">34.4 / 3724</text>
+                </svg>
+              </div>
+
+              <div class="sec"><h3>长序列 · 2048 上下文</h3><span style="font-size:10.5px;color:var(--warn);font-weight:700">末段降 7.6%</span></div>
+              <div class="chart">
+                <svg viewBox="0 0 320 140" width="100%" height="140" role="img" aria-label="长序列分段速度折线与 RSS 面积图">
+                  <line x1="8" y1="78" x2="312" y2="78" stroke="var(--line)" stroke-width="1"/>
+                  <polyline points="28,24 116,38 204,52 292,70" fill="none" stroke="var(--primary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                  <circle cx="28" cy="24" r="3" fill="var(--primary)"/>
+                  <circle cx="116" cy="38" r="3" fill="var(--primary)"/>
+                  <circle cx="204" cy="52" r="3" fill="var(--primary)"/>
+                  <circle cx="292" cy="70" r="3" fill="var(--primary)"/>
+                  <text x="28" y="16" font-size="9" font-weight="700" fill="var(--ink)" text-anchor="middle">13.8</text>
+                  <text x="116" y="30" font-size="9" font-weight="700" fill="var(--ink)" text-anchor="middle">13.5</text>
+                  <text x="204" y="44" font-size="9" font-weight="700" fill="var(--ink)" text-anchor="middle">13.2</text>
+                  <text x="292" y="62" font-size="9" font-weight="700" fill="var(--warn)" text-anchor="middle">12.8</text>
+                  <path d="M24,112 L90,106 L156,100 L222,94 L288,88 L288,120 L24,120 Z" fill="var(--primary)" fill-opacity="0.12"/>
+                  <polyline points="24,112 90,106 156,100 222,94 288,88" fill="none" stroke="var(--primary)" stroke-width="1.2" stroke-opacity="0.55"/>
+                  <text x="12" y="99" font-size="7.5" fill="var(--muted)">RSS</text>
+                  <text x="292" y="84" font-size="7.5" fill="var(--muted)" text-anchor="middle">754 MB</text>
+                  <text x="24" y="136" font-size="8" fill="var(--muted)" text-anchor="middle">0</text>
+                  <text x="90" y="136" font-size="8" fill="var(--muted)" text-anchor="middle">64</text>
+                  <text x="156" y="136" font-size="8" fill="var(--muted)" text-anchor="middle">128</text>
+                  <text x="222" y="136" font-size="8" fill="var(--muted)" text-anchor="middle">192</text>
+                  <text x="288" y="136" font-size="8" fill="var(--muted)" text-anchor="middle">256 token</text>
+                </svg>
+              </div>
+
+              <div class="sec"><h3>本次明细</h3><span style="font-size:10.5px;color:var(--muted)">收起</span></div>
+              <div class="card flush" style="padding:2px 14px">
+                <div class="mrow"><span class="l">加载耗时</span><span class="v">1.00 s<small>mmap · 仅首轮</small></span></div>
+                <div class="mrow"><span class="l">内存驻留</span><span class="v">405 MB<small>基线 189 MB，+216 MB</small></span></div>
+                <div class="mrow"><span class="l">设备温度</span><span class="v" style="color:var(--muted)">不可用<small>ROM 未暴露 thermal zone</small></span></div>
+              </div>
+
+              <div class="sec"><h3>本机历史</h3><a href="#">全部 ›</a></div>
+              <div class="card flush" style="padding:2px 14px">
+                <div class="hist"><span class="t">12-15 13:04</span><span class="m">短跑分 · 4 线程</span><span class="s">13.9</span></div>
+                <div class="hist"><span class="t">12-15 12:58</span><span class="m">长序列 · 2048</span><span class="s">13.4</span></div>
+              </div>
+            </div>
+          </div>
+          <div class="actionbar">
+            <div class="btn primary">重新跑分</div>
+            <div class="btn ghost">导出报告</div>
+          </div>
+        </div>
+      </div>
+      <div class="cap"><b>③ 跑分详情</b>三个 KPI 用 34 / 20 / 20 递减字阶，主指标唯一。柱状、折线、RSS 面积全部单色 + 数值标注，<b>3 轮与 4 段终于画出来了</b>；每轮 PP/TTFT 作为 7.5px 副标签挂在 R 轴下，不再单独占一节。</div>
+    </div>
+
+    <!-- ============ 4. 跑分进行中 ============ -->
+    <div class="fig">
+      <div class="phone sm">
+        <div class="screen">
+          <div class="statusbar"><span>9:41</span><div class="sbicons"><i style="width:13px;height:8px"></i><i style="width:9px;height:8px"></i><i style="width:16px;height:8px;border-radius:2px"></i></div></div>
+          <div class="appbar">
+            <span class="back">‹</span>
+            <span class="ptitle">真机跑分 · 进行中</span>
+            <div class="right"><span class="ver" style="font-variant-numeric:tabular-nums">62%</span></div>
+          </div>
+          <div class="scroll">
+            <div class="content hasmargin">
+              <div class="pbar" style="margin-top:6px"><i style="width:62%"></i></div>
+              <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--muted);margin-top:6px">
+                <span>预计剩余 4 s</span><span>已用 6.2 s</span>
+              </div>
+
+              <div class="steps" style="margin-top:14px">
+                <div class="step done">
+                  <div class="ic">✓</div>
+                  <div><div class="s1">加载模型</div><div class="s2">mmap 权重，仅一次</div></div>
+                  <div class="rt">1.00 s</div>
+                </div>
+                <div class="step done">
+                  <div class="ic">✓</div>
+                  <div><div class="s1">处理 prompt</div><div class="s2">128 token 前向</div></div>
+                  <div class="rt">3.8 s</div>
+                </div>
+                <div class="step now">
+                  <div class="ic">●</div>
+                  <div><div class="s1">解码第 2 / 3 轮</div><div class="s2">每轮独立重建上下文</div></div>
+                  <div class="rt">进行中</div>
+                </div>
+                <div class="step wait">
+                  <div class="ic">○</div>
+                  <div><div class="s1">采样内存与温度</div><div class="s2">/proc/self/status · thermal_zone</div></div>
+                  <div class="rt">—</div>
+                </div>
+              </div>
+
+              <div style="font-size:11px;line-height:16px;color:var(--muted);margin-top:12px">
+                期间 CPU 会满载，可以离开此页或锁屏——跑分在后台继续，完成后会写入本机历史。
+              </div>
+            </div>
+          </div>
+          <div class="actionbar">
+            <div class="btn ghost">取消</div>
+            <div class="btn primary">放后台继续</div>
+          </div>
+        </div>
+      </div>
+      <div class="cap"><b>④ 跑分进行中</b>替换掉不确定转圈：4 个步骤 + 确定性进度 + 已用/预计时间。20–30 秒的操作必须让用户知道"到哪一步了、还要多久、能不能走"。</div>
+    </div>
+
+    <!-- ============ 5. AI 诊断 ============ -->
+    <div class="fig">
+      <div class="phone">
+        <div class="screen">
+          <div class="statusbar"><span>9:41</span><div class="sbicons"><i style="width:13px;height:8px"></i><i style="width:9px;height:8px"></i><i style="width:16px;height:8px;border-radius:2px"></i></div></div>
+          <div class="appbar">
+            <span class="back">‹</span>
+            <span class="ptitle">诊断助手</span>
+            <div class="right"><span class="offline">● 本地 · 不联网</span></div>
+          </div>
+          <div class="scroll">
+            <div class="chat">
+              <div class="sysmsg">我读到了这份体检报告：OPPO PHJ110，<b>1.87 GB</b> 可用内存，<b>7.33 GFLOPS</b>。当前结论是 0.63B · Q5_K_M · 4 线程 · 32768 上下文。可以从下面几个问题开始，也可以直接问我。</div>
+              <div class="chips" style="margin-top:0">
+                <span class="chip">为什么不是 1.5B？</span>
+                <span class="chip">能跑到多少 tok/s？</span>
+                <span class="chip">换 Q8 会怎样？</span>
+              </div>
+
+              <div class="msguser">那如果换成 1.5B Q4 呢？</div>
+
+              <div class="msgai">
+                <div class="lead">能装，但余量只剩 0.32 GB，属于"勉强可跑"。</div>
+                <div class="evid">
+                  <div>· 当前可用内存 <b>1.87 GB</b></div>
+                  <div>· 1.5B Q4 权重 <b>1.00 GB</b></div>
+                  <div>· 运行时 + KV 预留 <b>0.55 GB</b></div>
+                  <div>→ 余量 0.32 GB &lt; 权重的 20%，后台一多就可能被回收</div>
+                </div>
+                <div class="acts"><span>去跑分验证 ›</span><span>换 0.5B 对比 ›</span></div>
+                <div class="chips">
+                  <span class="chip">那 Q8 呢？</span>
+                  <span class="chip">怎么让速度上 5 tok/s？</span>
+                </div>
+              </div>
+
+              <div class="msguser">能跑 70B 吗？</div>
+              <div class="msgai">
+                <div class="lead">不能，差得很远：70B Q4 权重约 40 GB，本机可用 1.87 GB，差 38 GB。</div>
+                <div class="evid">
+                  <div>· 权重 <b>40 GB</b> vs 可用 <b>1.87 GB</b></div>
+                  <div>· 连 1.5B Q4 都只剩 0.32 GB 余量</div>
+                  <div>→ 这台机器可跑的上限在 <b>0.5B–1.5B Q4</b> 之间</div>
+                </div>
+                <div class="acts"><span>看 0.5B 与 1.5B 对比 ›</span></div>
+              </div>
+            </div>
+          </div>
+          <div class="inputbar">
+            <div class="iconbtn" style="background:var(--surfaceAlt)">＋</div>
+            <div class="input">问点什么，比如：能不能开 4K 上下文</div>
+            <div class="send">↑</div>
+          </div>
+        </div>
+      </div>
+      <div class="cap"><b>⑤ AI 诊断</b>回答固定三段：结论句 → 依据块（每条都是可核对的数值）→ 动作与追问。超范围问题直接算差值，<b>不编造</b>。顶部常驻"本地 · 不联网"，说明这是规则引擎而非云端模型。</div>
+    </div>
+
+    <!-- ============ 6. 报告长图 ============ -->
+    <div class="fig">
+      <div class="phone">
+        <div class="screen">
+          <div class="statusbar"><span>9:41</span><div class="sbicons"><i style="width:13px;height:8px"></i><i style="width:9px;height:8px"></i><i style="width:16px;height:8px;border-radius:2px"></i></div></div>
+          <div class="poster-wrap">
+            <div class="poster">
+              <div class="ptop">
+                <div class="plogo">DF</div>
+                <div><div class="pn">DeviceFit</div><div class="ps">端侧大模型设备体检</div></div>
+                <div class="pv">v0.8</div>
+              </div>
+              <div class="pdev">OPPO PHJ110 · Android 13 (API 33)</div>
+              <div class="ptime">报告时间 2026-12-15 13:04</div>
+
+              <div class="pv-card">
+                <span class="pillp">可以跑</span>
+                <h4>这个模型可以在这台手机上跑</h4>
+                <div class="pv-grid">
+                  <div><div class="k">模型规模</div><div class="v">0.63B</div></div>
+                  <div><div class="k">量化档位</div><div class="v">Q5_K_M</div></div>
+                  <div><div class="k">推理线程</div><div class="v">4 线程</div></div>
+                  <div><div class="k">上下文长度</div><div class="v">32768</div></div>
+                </div>
+                <div class="pv-sum">按文件实测 0.63B，权重 463 MB，本机可用 1.87 GB；真机实测生成 13.9 token/s。</div>
+              </div>
+
+              <div class="psh">关键指标</div>
+              <div class="p-metrics">
+                <div><div class="k">内存</div><div class="v">1.87 / 5.5 GB</div></div>
+                <div><div class="k">处理器</div><div class="v">8 核 2.20 GHz</div></div>
+                <div><div class="k">GPU</div><div class="v">Mali-G57 MC2</div></div>
+                <div><div class="k">存储</div><div class="v">78.4 GB 可用</div></div>
+                <div><div class="k">系统</div><div class="v">API 33 · 64 位</div></div>
+                <div><div class="k">芯片</div><div class="v">MT6833V/ZA</div></div>
+              </div>
+
+              <div class="psh">真机跑分 · 3 轮</div>
+              <div class="p-chart">
+                <svg viewBox="0 0 296 74" width="100%" height="74">
+                  <line x1="4" y1="56" x2="292" y2="56" stroke="#E4E9E7"/>
+                  <rect x="44" y="14" width="34" height="42" rx="3" fill="#0B6B60"/>
+                  <rect x="131" y="13" width="34" height="43" rx="3" fill="#0B6B60"/>
+                  <rect x="218" y="18" width="34" height="38" rx="3" fill="#0B6B60"/>
+                  <text x="61" y="10" font-size="8" font-weight="700" fill="#0F1A17" text-anchor="middle">14.0</text>
+                  <text x="148" y="9" font-size="8" font-weight="700" fill="#0F1A17" text-anchor="middle">14.1</text>
+                  <text x="235" y="14" font-size="8" font-weight="700" fill="#0F1A17" text-anchor="middle">13.5</text>
+                  <text x="61" y="68" font-size="7" fill="#5C6B65" text-anchor="middle">R1</text>
+                  <text x="148" y="68" font-size="7" fill="#5C6B65" text-anchor="middle">R2</text>
+                  <text x="235" y="68" font-size="7" fill="#5C6B65" text-anchor="middle">R3</text>
+                </svg>
+              </div>
+
+              <div class="psh">长序列 · 2048 上下文</div>
+              <div class="p-chart">
+                <svg viewBox="0 0 296 74" width="100%" height="74">
+                  <line x1="4" y1="52" x2="292" y2="52" stroke="#E4E9E7"/>
+                  <polyline points="20,16 104,26 188,36 272,46" fill="none" stroke="#0B6B60" stroke-width="1.6"/>
+                  <circle cx="20" cy="16" r="2.4" fill="#0B6B60"/><circle cx="104" cy="26" r="2.4" fill="#0B6B60"/>
+                  <circle cx="188" cy="36" r="2.4" fill="#0B6B60"/><circle cx="272" cy="46" r="2.4" fill="#A65A0B"/>
+                  <text x="20" y="11" font-size="7" fill="#0F1A17" text-anchor="middle">13.8</text>
+                  <text x="104" y="21" font-size="7" fill="#0F1A17" text-anchor="middle">13.5</text>
+                  <text x="188" y="31" font-size="7" fill="#0F1A17" text-anchor="middle">13.2</text>
+                  <text x="272" y="41" font-size="7" fill="#A65A0B" text-anchor="middle">12.8</text>
+                  <text x="8" y="66" font-size="6.5" fill="#5C6B65">0</text>
+                  <text x="272" y="66" font-size="6.5" fill="#5C6B65" text-anchor="end">256 token</text>
+                </svg>
+              </div>
+
+              <div class="psh">建议配置</div>
+              <div class="p-chart" style="padding:2px 8px">
+                <div class="p-row"><span class="k">模型规模</span><span class="v">0.63B · 权重 463 MB</span></div>
+                <div class="p-row"><span class="k">量化档位</span><span class="v">Q5_K_M</span></div>
+                <div class="p-row"><span class="k">推理线程</span><span class="v">4 线程（8 核留 4 核）</span></div>
+                <div class="p-row"><span class="k">上下文长度</span><span class="v">32768 · KV 12 MB/1K</span></div>
+              </div>
+
+              <div class="pfoot">由 DeviceFit v0.8 在本机生成 · 无网络、无上传</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="cap"><b>⑥ 报告长图（1080×auto 等比缩略）</b>去掉 4200 px 硬裁剪；补两张图（3 轮柱状 + 分段折线），因为长图是唯一"离开 App 后被单独阅读"的载体。字体与页面共用同一套 token。</div>
+    </div>
+
+  </div>
+
+  <h2 class="sh" id="states">⑤ 空态 / 加载 / 错误 / 深色</h2>
+  <p class="sd">四种状态各自有版式，不共用"一段说明 + 一个按钮"。深色是同一套语义 token 换值，不是另画一套。</p>
+
+  <div class="frames">
+
+    <!-- 空态 -->
+    <div class="fig">
+      <div class="phone sm" style="height:700px">
+        <div class="screen">
+          <div class="statusbar"><span>9:41</span><div class="sbicons"><i style="width:13px;height:8px"></i><i style="width:9px;height:8px"></i><i style="width:16px;height:8px;border-radius:2px"></i></div></div>
+          <div class="appbar">
+            <div class="logo">DF</div><div><div class="name">DeviceFit</div></div>
+            <div class="right"><span class="ver">v0.8</span><div class="iconbtn">↻</div></div>
+          </div>
+          <div class="scroll">
+            <div class="content hasmargin">
+              <div class="device">OPPO PHJ110</div>
+              <div class="sub">报告时间 12-15 13:04 · 未选择模型，按档位估算</div>
+              <div class="verdict">
+                <div class="vhead"><span class="pill">可以跑</span><span class="vlabel">体检结论</span></div>
+                <div class="vtitle">这台手机可以跑端侧大模型</div>
+                <div class="cfg">
+                  <div class="cfg-item"><div class="k">模型规模</div><div class="v">1.5B</div></div>
+                  <div class="cfg-item"><div class="k">量化档位</div><div class="v">Q4</div></div>
+                  <div class="cfg-item"><div class="k">推理线程</div><div class="v">4 线程</div></div>
+                  <div class="cfg-item"><div class="k">上下文长度</div><div class="v">2048</div></div>
+                </div>
+                <div class="vsum">本机可运行 1.5B Q4，按内存与算力档位推算。</div>
+              </div>
+
+              <div class="empty" style="margin-top:14px;padding:16px">
+                <div class="t" style="font-size:14px">＋ 选择 .gguf 模型</div>
+                <div class="d">读取文件头，算出本机能开多大上下文</div>
+                <div style="margin-top:11px"><span class="chip" style="padding:8px 18px">从本机选择</span></div>
+              </div>
+            </div>
+          </div>
+          <div class="actionbar" style="display:block">
+            <div style="font-size:10.5px;color:var(--muted);text-align:center;margin-bottom:6px">先选模型才能跑分</div>
+            <div style="display:flex;gap:10px">
+              <div class="btn disabled" style="flex:1">开始跑分</div>
+              <div class="btn ghost" style="flex:1">导出报告</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="cap"><b>空态 · 未选模型</b>虚线卡替代 3 行说明；禁用按钮用 <code>surfaceAlt + muted</code>，上方一行写清"为什么不能点"。旧版这里是青底浅字，看起来像坏掉了。</div>
+    </div>
+
+    <!-- 加载 -->
+    <div class="fig">
+      <div class="phone sm">
+        <div class="screen">
+          <div class="statusbar"><span>9:41</span><div class="sbicons"><i style="width:13px;height:8px"></i><i style="width:9px;height:8px"></i><i style="width:16px;height:8px;border-radius:2px"></i></div></div>
+          <div class="appbar"><div class="logo">DF</div><div><div class="name">DeviceFit</div></div></div>
+          <div class="scroll">
+            <div class="content">
+              <div class="device" style="color:var(--muted)">正在体检…</div>
+              <div class="sub">多线程浮点基准 · 8 线程 · 约 1.2 s</div>
+
+              <div class="pbar" style="margin-top:14px;height:6px"><i style="width:48%"></i></div>
+              <div style="display:flex;justify-content:space-between;font-size:10.5px;color:var(--muted);margin-top:6px">
+                <span>① 读取硬件 ✓</span><span>② 浮点基准 · 进行中</span>
+              </div>
+
+              <div class="verdict" style="background:var(--surface);border-color:var(--line)">
+                <div class="sk" style="width:64px;height:20px;border-radius:999px"></div>
+                <div class="sk" style="width:78%;height:22px;margin-top:14px"></div>
+                <div class="cfg">
+                  <div class="cfg-item" style="background:var(--surfaceAlt);height:52px"></div>
+                  <div class="cfg-item" style="background:var(--surfaceAlt);height:52px"></div>
+                  <div class="cfg-item" style="background:var(--surfaceAlt);height:52px"></div>
+                  <div class="cfg-item" style="background:var(--surfaceAlt);height:52px"></div>
+                </div>
+                <div class="sk" style="width:100%;height:12px;margin-top:14px"></div>
+                <div class="sk" style="width:62%;height:12px;margin-top:7px"></div>
+              </div>
+
+              <div class="mgrid" style="margin-top:14px">
+                <div class="mcell"><div class="sk" style="width:40%;height:10px"></div><div class="sk" style="width:64%;height:16px;margin-top:9px"></div><div class="sk" style="width:100%;height:4px;margin-top:11px"></div></div>
+                <div class="mcell"><div class="sk" style="width:40%;height:10px"></div><div class="sk" style="width:64%;height:16px;margin-top:9px"></div><div class="sk" style="width:100%;height:4px;margin-top:11px"></div></div>
+                <div class="mcell"><div class="sk" style="width:40%;height:10px"></div><div class="sk" style="width:64%;height:16px;margin-top:9px"></div><div class="sk" style="width:100%;height:4px;margin-top:11px"></div></div>
+                <div class="mcell"><div class="sk" style="width:40%;height:10px"></div><div class="sk" style="width:64%;height:16px;margin-top:9px"></div><div class="sk" style="width:100%;height:4px;margin-top:11px"></div></div>
+              </div>
+
+              <div style="font-size:11px;line-height:16px;color:var(--muted);margin-top:16px;text-align:center">
+                基准会短暂占满 CPU，属于正常现象
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="cap"><b>加载 · 骨架</b>不再是一个转圈：两阶段（采集 / 基准）用同一进度条表达，下面铺结论卡与指标格的骨架，让"1–3 秒"有结构感而不是白屏。</div>
+    </div>
+
+    <!-- 错误 -->
+    <div class="fig">
+      <div class="phone sm">
+        <div class="screen">
+          <div class="statusbar"><span>9:41</span><div class="sbicons"><i style="width:13px;height:8px"></i><i style="width:9px;height:8px"></i><i style="width:16px;height:8px;border-radius:2px"></i></div></div>
+          <div class="appbar"><span class="back">‹</span><span class="ptitle">体检结果</span></div>
+          <div class="scroll">
+            <div class="content">
+              <div class="card" style="border-left:3px solid var(--danger);padding:14px 16px">
+                <div style="font-size:14px;font-weight:700;color:var(--danger)">浮点基准没有跑完</div>
+                <div style="font-size:11.5px;line-height:17px;color:var(--ink2);margin-top:6px">
+                  CPU 被系统限流，8 线程测试在 2500 ms 内未完成。已采集的硬件信息仍然有效。
+                </div>
+                <div class="acts" style="margin-top:10px"><span>重试基准</span><span style="color:var(--ink2)">仅看设备信息 ›</span></div>
+              </div>
+
+              <div class="sec"><h3>已采集 · 设备</h3><span style="font-size:10.5px;color:var(--muted)">4 项</span></div>
+              <div class="card flush" style="padding:2px 14px">
+                <div class="mrow"><span class="l">内存</span><span class="v">1.87 / 5.5 GB</span></div>
+                <div class="mrow"><span class="l">处理器</span><span class="v">8 核 2.20 GHz</span></div>
+                <div class="mrow"><span class="l">GPU</span><span class="v" style="color:var(--muted)">读取失败<small>已重试 1 次</small></span></div>
+                <div class="mrow"><span class="l">系统</span><span class="v">API 33 · arm64-v8a</span></div>
+              </div>
+
+              <div style="font-size:11px;line-height:16px;color:var(--muted);margin-top:14px">
+                结论卡会在基准可用后自动补全；不完整的报告不会存入历史。
+              </div>
+            </div>
+          </div>
+          <div class="actionbar" style="display:block">
+            <div style="display:flex;gap:10px">
+              <div class="btn primary">重试基准</div>
+              <div class="btn ghost">仅看设备信息</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="cap"><b>错误 · 分级降级</b>GPU 采集失败只影响一行（显示"读取失败"+ 重试），只有基准失败才挡结论，并保留"仅看设备信息"出口——对齐 <code>design.md</code> 的"单点失败不影响整份报告"。</div>
+    </div>
+
+    <!-- 深色 -->
+    <div class="fig dark-zone">
+      <div class="phone">
+        <div class="screen">
+          <div class="statusbar"><span>9:41</span><div class="sbicons"><i style="width:13px;height:8px"></i><i style="width:9px;height:8px"></i><i style="width:16px;height:8px;border-radius:2px"></i></div></div>
+          <div class="appbar">
+            <div class="logo">DF</div><div><div class="name">DeviceFit</div></div>
+            <div class="right"><span class="ver">v0.8</span><div class="iconbtn">↻</div></div>
+          </div>
+          <div class="scroll">
+            <div class="content hasmargin">
+              <div class="device">OPPO PHJ110</div>
+              <div class="sub">报告时间 12-15 13:04 · Android 13 (API 33)</div>
+              <div class="verdict">
+                <div class="vhead"><span class="pill">可以跑</span><span class="vlabel">体检结论</span></div>
+                <div class="vtitle">这个模型可以在这台手机上跑</div>
+                <div class="cfg">
+                  <div class="cfg-item"><div class="k">模型规模</div><div class="v">0.63B</div></div>
+                  <div class="cfg-item"><div class="k">量化档位</div><div class="v">Q5_K_M</div></div>
+                  <div class="cfg-item"><div class="k">推理线程</div><div class="v">4 线程</div></div>
+                  <div class="cfg-item"><div class="k">上下文长度</div><div class="v">32768</div></div>
+                </div>
+                <div class="vsum">按文件实测 0.63B，权重 463 MB，本机可用 1.87 GB；建议按上方参数启动。</div>
+                <div class="vevid"><span>依据：<b>8 核</b> · <b>1.87 GB</b> 可用 · <b>7.33</b> GFLOPS</span><span>查看推导 ›</span></div>
+              </div>
+
+              <div class="sec"><h3>关键指标</h3><a href="#">全部 6 项</a></div>
+              <div class="mgrid">
+                <div class="mcell"><div class="mtop"><span class="mk">内存</span><span class="dot warn"></span></div><div class="mv">1.87<small>/ 5.5 GB</small></div><div class="track"><i class="fill warn" style="width:34%"></i></div></div>
+                <div class="mcell"><div class="mtop"><span class="mk">处理器</span><span class="dot"></span></div><div class="mv">8 核<small>2.20 GHz</small></div><div class="track"><i class="fill" style="width:72%"></i></div></div>
+                <div class="mcell"><div class="mtop"><span class="mk">GPU</span><span class="dot none"></span></div><div class="mv" style="font-size:13px">Mali-G57 MC2</div><div class="track"><i class="fill" style="width:46%"></i></div></div>
+                <div class="mcell"><div class="mtop"><span class="mk">存储</span><span class="dot"></span></div><div class="mv">78.4<small>GB 可用</small></div><div class="track"><i class="fill" style="width:73%"></i></div></div>
+              </div>
+
+              <div class="sec"><h3>跑分摘要</h3><a href="#">详情 ›</a></div>
+              <div class="kpi">
+                <div><div class="n">13.9</div><div class="u">TOK/S</div><div class="l">生成</div></div>
+                <div><div class="n sm">34.2</div><div class="u">TOK/S</div><div class="l">处理</div></div>
+                <div><div class="n sm">3739</div><div class="u">MS</div><div class="l">首 token</div></div>
+              </div>
+
+              <div class="sec"><h3>建议配置</h3><a href="#">4 条 ›</a></div>
+              <details class="rec" open>
+                <summary><span class="rk">推理线程</span><span class="rv">4 线程</span><span class="chev">›</span></summary>
+                <div class="rsum">8 核中留 4 核给系统与采样</div>
+              </details>
+              <details class="rec">
+                <summary><span class="rk">上下文</span><span class="rv">32768</span><span class="chev">›</span></summary>
+              </details>
+            </div>
+          </div>
+          <div class="actionbar">
+            <div class="btn primary">开始跑分</div>
+            <div class="btn ghost">导出报告</div>
+          </div>
+        </div>
+      </div>
+      <div class="cap"><b>深色 · 同版式换 token</b>结论卡底 <code>#0F2B27</code>、主色提到 <code>#31C0AC</code>、正文 <code>#E6EEEA</code>。前提是先把 <code>Color.White</code> / <code>0xFF4B5563</code> 这类硬编码清掉，否则会出现白卡浮在深底上的"半深色"。</div>
+    </div>
+
+  </div>
+
+  <h2 class="sh" id="plan">⑥ Compose 落地计划</h2>
+  <p class="sd">不改业务逻辑、不引图表库、不引字体文件。`DeviceFitViewModel` 保持不动，`UiState` 现有字段足够支撑全部新界面。</p>
+
+  <div style="overflow-x:auto">
+  <table class="tt">
+    <tr><th>文件</th><th>动作</th><th>要点</th></tr>
+    <tr><td>ui/theme/Theme.kt</td><td>改造</td><td>补 darkColorScheme + 语义 token；清掉 20+ 处硬编码色</td></tr>
+    <tr><td>ui/theme/Tokens.kt · Type.kt</td><td>新增</td><td>颜色/间距/圆角/动效常量；六档字阶 + tnum</td></tr>
+    <tr><td>MainScreen.kt</td><td>拆分（1219 → ~180）</td><td>只保留 DeviceFitApp 的路由与状态分发</td></tr>
+    <tr><td>screens/HomeScreen.kt</td><td>新增</td><td>结论卡 + 指标网格 + 建议行 + 模型空态</td></tr>
+    <tr><td>screens/BenchScreen.kt</td><td>新增</td><td>KPI + 三张图 + 明细 + 历史 + 进行中/失败</td></tr>
+    <tr><td>screens/DiagnosisScreen.kt + DiagnosisEngine.kt</td><td>新增</td><td>本地模板问答；纯函数，只读 UiState，不改业务</td></tr>
+    <tr><td>ui/components/*</td><td>新增</td><td>VerdictCard / MetricGrid / RecommendationRow / StepList / charts（Canvas 自绘）</td></tr>
+    <tr><td>ReportExporter.kt</td><td>重写绘制层</td><td>共享 token、中文 typeface、加图表、去 MAX_HEIGHT 裁剪</td></tr>
+    <tr><td>DeviceFitViewModel.kt · MainActivity.kt</td><td>不动</td><td>单 Activity，仍用 when + AnimatedContent，不引 navigation-compose</td></tr>
+  </table>
+  </div>
+
+  <div class="dirs" style="margin-top:20px">
+    <div class="dir">
+      <h3>分阶段</h3>
+      <ul>
+        <li><b>P0</b> tokens + 首页 → 首屏 844dp 内见结论 + 4 配置 + 6 指标</li>
+        <li><b>P1</b> 跑分页 + 三张图 → 全程有进度，真机 60fps</li>
+        <li><b>P2</b> 诊断页 → 8 个预设问题都返回带数值的答案</li>
+        <li><b>P3</b> 长图重绘 + 深色 → 长图不裁剪、无白卡残留</li>
+      </ul>
+    </div>
+    <div class="dir">
+      <h3>主要风险</h3>
+      <ul>
+        <li><b>参数膨胀</b>：ResultScreen 现有 18 个参数，改版传 UiState 或两个视图模型</li>
+        <li><b>半深色</b>：P0 先 grep 硬编码色，再动版式</li>
+        <li><b>图表掉帧</b>：3–5 个点，Canvas 只画路径，禁无限动画</li>
+        <li><b>长图漂移</b>：字号/间距抽 ReportTokens，与页面共用</li>
+        <li><b>AI 可信度</b>：页面标"本地规则引擎"，答案强制带依据与数值来源</li>
+      </ul>
+    </div>
+  </div>
+
+  <p class="note" style="margin-top:28px;border-top:1px solid var(--docLine);padding-top:16px">
+    DeviceFit v0.8 · 视觉审计与改版提案 · 本页为纯静态预览，未修改仓库源码。详细文字版见同目录 <b>README.md</b>。
+  </p>
+</div>
+
+<script>
+(function(){
+  var btn = document.getElementById('themeBtn');
+  btn.addEventListener('click', function(){
+    document.body.classList.toggle('dark');
+    btn.textContent = document.body.classList.contains('dark') ? '◑ 浅色预览' : '◐ 深色预览';
+  });
+})();
+</script>
+</body>
+</html>
