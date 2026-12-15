@@ -1,0 +1,930 @@
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+index d1bfeb8..1041f74 100644
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -53,6 +53,8 @@ android {
+ 
+     buildFeatures {
+         compose = true
++        // 版本号唯一来源：UI 与长图统一读 BuildConfig.VERSION_NAME，不再手写 v0.x
++        buildConfig = true
+     }
+ 
+     composeOptions {
+diff --git a/app/src/main/java/com/devicefit/app/DeviceFitViewModel.kt b/app/src/main/java/com/devicefit/app/DeviceFitViewModel.kt
+index 0f29455..aed5b8a 100644
+--- a/app/src/main/java/com/devicefit/app/DeviceFitViewModel.kt
++++ b/app/src/main/java/com/devicefit/app/DeviceFitViewModel.kt
+@@ -10,12 +10,18 @@ import androidx.compose.runtime.setValue
+ import androidx.lifecycle.AndroidViewModel
+ import androidx.lifecycle.viewModelScope
+ import kotlinx.coroutines.CancellationException
++import kotlinx.coroutines.CoroutineDispatcher
+ import kotlinx.coroutines.Dispatchers
+ import kotlinx.coroutines.Job
++import kotlinx.coroutines.asCoroutineDispatcher
++import kotlinx.coroutines.flow.MutableStateFlow
++import kotlinx.coroutines.flow.StateFlow
++import kotlinx.coroutines.flow.asStateFlow
+ import kotlinx.coroutines.launch
+ import kotlinx.coroutines.withContext
+ import java.io.File
+ import java.io.IOException
++import java.util.concurrent.Executors
+ 
+ enum class Phase { INSPECTING, BENCHMARKING, ERROR, DONE }
+ 
+@@ -28,7 +34,6 @@ data class UiState(
+     val modelError: String? = null,
+     val modelPath: String? = null,
+     val copying: Boolean = false,
+-    val copyProgress: Float? = null,
+     val benchRunning: Boolean = false,
+     val bench: LlamaBenchResult? = null,
+     val benchError: String? = null,
+@@ -46,13 +51,72 @@ class DeviceFitViewModel(application: Application) : AndroidViewModel(applicatio
+     )
+         private set
+ 
++    /**
++     * 复制进度单独放在 StateFlow 里：IO 线程只写这一个字段，
++     * 不再对整份 UiState 做 read-modify-write，避免与主线程的更新互相覆盖。
++     */
++    private val _copyProgress = MutableStateFlow<Float?>(null)
++    val copyProgress: StateFlow<Float?> = _copyProgress.asStateFlow()
++
++    /** 模型缓存占用，供结果页展示并提供删除入口。 */
++    private val _cacheBytes = MutableStateFlow(0L)
++    val cacheBytes: StateFlow<Long> = _cacheBytes.asStateFlow()
++
+     private var checkJob: Job? = null
+     private var modelJob: Job? = null
+     private var benchJob: Job? = null
+     private var longJob: Job? = null
+ 
+     init {
+-        runCheck()
++        bootstrap()
++    }
++
++    /**
++     * 启动时先校验持久化的活动模型（并把 `.part` 与孤儿文件一起清掉），再跑体检。
++     * 这样重启后不用重新复制几百 MB，也不会把上一次的缓存留成垃圾。
++     */
++    private fun bootstrap() {
++        viewModelScope.launch {
++            val restored = withContext(Dispatchers.IO) { restoreModel() }
++            if (restored != null) {
++                state = state.copy(model = restored.info, modelPath = restored.path)
++            }
++            refreshCacheBytes()
++            runCheck()
++        }
++    }
++
++    private data class RestoredModel(val info: GgufModelInfo, val path: String)
++
++    private fun restoreModel(): RestoredModel? {
++        val context = getApplication<Application>()
++        val stored = ModelStore.load(context)
++        // 没有活动记录时 activePath 传 null，目录里的文件全部按孤儿清理。
++        ModelStore.cleanup(context, stored?.path)
++        if (stored == null) return null
++        val file = File(stored.path)
++        if (!file.isFile || stored.fileSizeBytes <= 0L || file.length() != stored.fileSizeBytes) {
++            ModelStore.clear(context)
++            file.delete()
++            return null
++        }
++        return runCatching {
++            val info = file.inputStream().use { input ->
++                GgufParser.parse(input, file.length(), stored.fileName)
++            }
++            RestoredModel(info, file.absolutePath)
++        }.getOrElse {
++            // 头部损坏或格式不兼容：清掉记录与文件，回到「未选模型」。
++            ModelStore.clear(context)
++            file.delete()
++            null
++        }
++    }
++
++    private suspend fun refreshCacheBytes() {
++        _cacheBytes.value = withContext(Dispatchers.IO) {
++            ModelStore.usageBytes(getApplication())
++        }
+     }
+ 
+     fun runCheck() {
+@@ -125,15 +189,16 @@ class DeviceFitViewModel(application: Application) : AndroidViewModel(applicatio
+     fun loadModel(uri: Uri) {
+         val profile = state.profile ?: return
+         val benchmark = state.benchmark ?: return
++        if (state.benchRunning || state.longRunning) return
+         modelJob?.cancel()
+         benchJob?.cancel()
+         longJob?.cancel()
+         modelJob = viewModelScope.launch {
++            _copyProgress.value = null
+             state = state.copy(
+                 modelError = null,
+                 modelPath = null,
+                 copying = false,
+-                copyProgress = null,
+                 bench = null,
+                 benchRunning = false,
+                 benchError = null,
+@@ -154,8 +219,22 @@ class DeviceFitViewModel(application: Application) : AndroidViewModel(applicatio
+                     } ?: throw IOException("无法读取所选文件")
+                 }
+ 
+-                state = state.copy(model = info, copying = true, copyProgress = 0f)
+-                val localPath = withContext(Dispatchers.IO) { copyToPrivateDir(resolver, uri, info) }
++                state = state.copy(model = info, copying = true)
++                _copyProgress.value = 0f
++                val localPath = withContext(Dispatchers.IO) {
++                    copyToPrivateDir(resolver, uri, info).also { path ->
++                        ModelStore.save(
++                            getApplication(),
++                            ModelStore.Stored(
++                                path = path,
++                                fileName = info.fileName,
++                                fileSizeBytes = File(path).length()
++                            )
++                        )
++                    }
++                }
++                refreshCacheBytes()
++                _copyProgress.value = null
+ 
+                 val currentProfile = state.profile ?: profile
+                 val currentBenchmark = state.benchmark ?: benchmark
+@@ -163,7 +242,6 @@ class DeviceFitViewModel(application: Application) : AndroidViewModel(applicatio
+                     model = info,
+                     modelPath = localPath,
+                     copying = false,
+-                    copyProgress = null,
+                     modelError = null,
+                     recommendation = RecommendationEngine.withMeasured(
+                         RecommendationEngine.evaluateForModel(
+@@ -176,27 +254,65 @@ class DeviceFitViewModel(application: Application) : AndroidViewModel(applicatio
+             } catch (cancelled: CancellationException) {
+                 throw cancelled
+             } catch (error: Throwable) {
++                _copyProgress.value = null
+                 state = state.copy(
+                     copying = false,
+-                    copyProgress = null,
+                     modelError = error.message ?: error.javaClass.simpleName
+                 )
+             }
+         }
+     }
+ 
++    /**
++     * 删除当前模型，释放缓存目录占用，并把建议回落到「档位估算」。
++     * 跑分或复制进行中直接忽略，避免删掉 native 正在 mmap 的文件。
++     */
++    fun removeModel() {
++        if (state.copying || state.benchRunning || state.longRunning) return
++        val path = state.modelPath ?: return
++        val profile = state.profile
++        val benchmark = state.benchmark
++        modelJob?.cancel()
++        viewModelScope.launch {
++            withContext(Dispatchers.IO) {
++                ModelStore.delete(getApplication(), path)
++                ModelStore.clear(getApplication())
++            }
++            _copyProgress.value = null
++            _cacheBytes.value = 0L
++            state = state.copy(
++                model = null,
++                modelPath = null,
++                copying = false,
++                modelError = null,
++                bench = null,
++                benchError = null,
++                longRun = null,
++                longError = null,
++                benchRunning = false,
++                longRunning = false,
++                recommendation = if (profile != null && benchmark != null) {
++                    RecommendationEngine.evaluate(profile, benchmark)
++                } else {
++                    state.recommendation
++                }
++            )
++        }
++    }
++
+     fun runBenchmark() {
+         val profile = state.profile ?: return
+         val model = state.model ?: return
+         val path = state.modelPath ?: return
+-        if (state.benchRunning) return
++        // 两个 native 入口互斥：同一时刻只允许一路跑分，否则会各加载一份模型并交叉释放 backend。
++        if (state.benchRunning || state.longRunning) return
+         benchJob?.cancel()
+         benchJob = viewModelScope.launch {
+             state = state.copy(benchRunning = true, benchError = null)
+             try {
+                 val baseline = withContext(Dispatchers.IO) { SystemProbe.sample() }
+                 val threads = RecommendationEngine.threadsFor(profile, model)
+-                val raw = withContext(Dispatchers.Default) {
++                val raw = withContext(nativeDispatcher) {
+                     LlamaBenchmark.run(path, threads)
+                 }
+                 val peak = withContext(Dispatchers.IO) { SystemProbe.sample() }
+@@ -249,14 +365,15 @@ class DeviceFitViewModel(application: Application) : AndroidViewModel(applicatio
+         val profile = state.profile ?: return
+         val model = state.model ?: return
+         val path = state.modelPath ?: return
+-        if (state.longRunning) return
++        // 与短跑分互斥：长序列同样要 init/free backend，两路并发会交叉释放。
++        if (state.longRunning || state.benchRunning) return
+         longJob?.cancel()
+         longJob = viewModelScope.launch {
+             state = state.copy(longRunning = true, longError = null)
+             try {
+                 val baseline = withContext(Dispatchers.IO) { SystemProbe.sample() }
+                 val threads = RecommendationEngine.threadsFor(profile, model)
+-                val raw = withContext(Dispatchers.Default) {
++                val raw = withContext(nativeDispatcher) {
+                     LlamaBenchmark.runLong(path, threads)
+                 }
+                 val peak = withContext(Dispatchers.IO) { SystemProbe.sample() }
+@@ -321,7 +438,7 @@ class DeviceFitViewModel(application: Application) : AndroidViewModel(applicatio
+             return target.absolutePath
+         }
+ 
+-        // 只保留当前模型，避免多份 400 MB 文件占满存储。
++        // 只保留当前模型，避免多份 400 MB 文件占满存储；.part 由 ModelStore 在启动时统一清理。
+         dir.listFiles()?.forEach { file ->
+             if (file.name != target.name && !file.name.endsWith(".part")) {
+                 file.delete()
+@@ -343,7 +460,8 @@ class DeviceFitViewModel(application: Application) : AndroidViewModel(applicatio
+                         val percent = (copied * 100 / info.fileSizeBytes).toInt()
+                         if (percent != lastPercent) {
+                             lastPercent = percent
+-                            state = state.copy(copyProgress = percent / 100f)
++                            // 只写这个线程安全的单字段，不再读改写整份 UiState。
++                            _copyProgress.value = percent / 100f
+                         }
+                     }
+                 }
+@@ -381,4 +499,16 @@ class DeviceFitViewModel(application: Application) : AndroidViewModel(applicatio
+         }
+         return 0L
+     }
++
++    private companion object {
++        /**
++         * 所有 native 跑分都在这条单线程上串行执行。两个入口共用同一个线程，
++         * 因此 llama_backend_init / llama_backend_free 不可能交叉，从结构上排除 use-after-free；
++         * 同时也不占用 Dispatchers.Default，避免和 Compose 测量抢线程。
++         */
++        val nativeDispatcher: CoroutineDispatcher =
++            Executors.newSingleThreadExecutor { runnable ->
++                Thread(runnable, "devicefit-native")
++            }.asCoroutineDispatcher()
++    }
+ }
+diff --git a/app/src/main/java/com/devicefit/app/MainScreen.kt b/app/src/main/java/com/devicefit/app/MainScreen.kt
+index c29268d..07a731c 100644
+--- a/app/src/main/java/com/devicefit/app/MainScreen.kt
++++ b/app/src/main/java/com/devicefit/app/MainScreen.kt
+@@ -28,6 +28,7 @@ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.Surface
+ import androidx.compose.material3.Text
+ import androidx.compose.runtime.Composable
++import androidx.compose.runtime.collectAsState
+ import androidx.compose.runtime.getValue
+ import androidx.compose.runtime.mutableStateOf
+ import androidx.compose.runtime.remember
+@@ -54,6 +55,7 @@ import java.text.SimpleDateFormat
+ import java.util.Date
+ import java.util.Locale
+ import kotlinx.coroutines.Dispatchers
++import kotlinx.coroutines.flow.StateFlow
+ import kotlinx.coroutines.launch
+ import kotlinx.coroutines.withContext
+ 
+@@ -82,8 +84,9 @@ fun DeviceFitApp(viewModel: DeviceFitViewModel = viewModel()) {
+                     model = state.model,
+                     modelError = state.modelError,
+                     modelPath = state.modelPath,
++                    cacheBytes = viewModel.cacheBytes,
+                     copying = state.copying,
+-                    copyProgress = state.copyProgress,
++                    copyProgress = viewModel.copyProgress,
+                     benchRunning = state.benchRunning,
+                     bench = state.bench,
+                     benchError = state.benchError,
+@@ -93,6 +96,7 @@ fun DeviceFitApp(viewModel: DeviceFitViewModel = viewModel()) {
+                     history = state.history,
+                     onRerun = viewModel::runCheck,
+                     onPickModel = { modelPicker.launch(arrayOf("*/*")) },
++                    onRemoveModel = viewModel::removeModel,
+                     onRunBenchmark = viewModel::runBenchmark,
+                     onRunLongBenchmark = viewModel::runLongBenchmark
+                 )
+@@ -185,8 +189,9 @@ private fun ResultScreen(
+     model: GgufModelInfo?,
+     modelError: String?,
+     modelPath: String?,
++    cacheBytes: StateFlow<Long>,
+     copying: Boolean,
+-    copyProgress: Float?,
++    copyProgress: StateFlow<Float?>,
+     benchRunning: Boolean,
+     bench: LlamaBenchResult?,
+     benchError: String?,
+@@ -196,6 +201,7 @@ private fun ResultScreen(
+     history: List<BenchmarkRecord>,
+     onRerun: () -> Unit,
+     onPickModel: () -> Unit,
++    onRemoveModel: () -> Unit,
+     onRunBenchmark: () -> Unit,
+     onRunLongBenchmark: () -> Unit
+ ) {
+@@ -324,7 +330,15 @@ private fun ResultScreen(
+         }
+ 
+         SectionTitle("模型文件（可选）")
+-        ModelSection(profile, model, modelError, onPickModel)
++        ModelSection(
++            profile = profile,
++            model = model,
++            modelError = modelError,
++            cacheBytes = cacheBytes,
++            removeEnabled = modelPath != null && !copying && !benchRunning && !longRunning,
++            onPick = onPickModel,
++            onRemove = onRemoveModel
++        )
+ 
+         SectionTitle("真机跑分 · llama.cpp")
+         BenchmarkSection(
+@@ -333,6 +347,7 @@ private fun ResultScreen(
+             copying = copying,
+             copyProgress = copyProgress,
+             running = benchRunning,
++            blocked = longRunning,
+             bench = bench,
+             error = benchError,
+             onRun = onRunBenchmark
+@@ -344,6 +359,7 @@ private fun ResultScreen(
+             modelPath = modelPath,
+             copying = copying,
+             running = longRunning,
++            blocked = benchRunning,
+             result = longRun,
+             error = longError,
+             onRun = onRunLongBenchmark
+@@ -449,7 +465,7 @@ private fun ResultScreen(
+         }
+         Spacer(Modifier.height(10.dp))
+         Text(
+-            text = "DeviceFit v0.8 · llama.cpp CPU · 无危险权限",
++            text = "DeviceFit v${BuildConfig.VERSION_NAME} · llama.cpp CPU · 无危险权限",
+             modifier = Modifier.fillMaxWidth(),
+             fontSize = 10.5.sp,
+             color = Muted,
+@@ -470,7 +486,7 @@ private fun Header(profile: DeviceProfile) {
+             Text("DeviceFit", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
+             Text("端侧大模型设备体检", fontSize = 11.sp, color = Muted)
+         }
+-        Text("v0.8", fontSize = 11.sp, color = Muted)
++        Text("v${BuildConfig.VERSION_NAME}", fontSize = 11.sp, color = Muted)
+     }
+     Spacer(Modifier.height(14.dp))
+     Text(
+@@ -583,8 +599,13 @@ private fun ModelSection(
+     profile: DeviceProfile,
+     model: GgufModelInfo?,
+     modelError: String?,
+-    onPick: () -> Unit
++    cacheBytes: StateFlow<Long>,
++    removeEnabled: Boolean,
++    onPick: () -> Unit,
++    onRemove: () -> Unit
+ ) {
++    // 只在模型卡片内订阅缓存占用，进度/占用变化不会带着整页重组。
++    val cache by cacheBytes.collectAsState()
+     if (model == null) {
+         Panel {
+             Column(modifier = Modifier.padding(vertical = 12.dp)) {
+@@ -679,15 +700,47 @@ private fun ModelSection(
+         }
+     }
+     Spacer(Modifier.height(10.dp))
+-    Button(
+-        onClick = onPick,
+-        modifier = Modifier
+-            .fillMaxWidth()
+-            .height(40.dp),
+-        shape = RoundedCornerShape(12.dp),
+-        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF1F5F4), contentColor = Teal)
+-    ) {
+-        Text("换一个模型文件", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
++    Row(modifier = Modifier.fillMaxWidth()) {
++        Button(
++            onClick = onPick,
++            modifier = Modifier
++                .weight(1f)
++                .height(40.dp),
++            shape = RoundedCornerShape(12.dp),
++            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF1F5F4), contentColor = Teal)
++        ) {
++            Text("换一个模型", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
++        }
++        Spacer(Modifier.width(8.dp))
++        Button(
++            onClick = onRemove,
++            enabled = removeEnabled,
++            modifier = Modifier
++                .weight(1f)
++                .height(40.dp),
++            shape = RoundedCornerShape(12.dp),
++            colors = ButtonDefaults.buttonColors(
++                containerColor = Color(0xFFFDECEC),
++                contentColor = Color(0xFFB91C1C),
++                disabledContainerColor = Line,
++                disabledContentColor = Muted
++            )
++        ) {
++            Text(
++                text = if (cache > 0) "移除 · ${Format.bytes(cache)}" else "移除模型",
++                fontSize = 12.5.sp,
++                fontWeight = FontWeight.Bold
++            )
++        }
++    }
++    if (cache > 0) {
++        Spacer(Modifier.height(6.dp))
++        Text(
++            text = "缓存占用 ${Format.bytes(cache)}：只保存当前模型，重启时自动清理残留分片与孤儿文件。",
++            fontSize = 10.5.sp,
++            lineHeight = 15.sp,
++            color = Muted
++        )
+     }
+ }
+ 
+@@ -696,21 +749,24 @@ private fun BenchmarkSection(
+     model: GgufModelInfo?,
+     modelPath: String?,
+     copying: Boolean,
+-    copyProgress: Float?,
++    copyProgress: StateFlow<Float?>,
+     running: Boolean,
++    blocked: Boolean,
+     bench: LlamaBenchResult?,
+     error: String?,
+     onRun: () -> Unit
+ ) {
++    val progress by copyProgress.collectAsState()
+     val ready = model != null && modelPath != null && !copying
+     Panel {
+         Column(modifier = Modifier.padding(vertical = 10.dp)) {
+             when {
+                 copying -> {
++                    val copied = progress
+                     Text(
+                         text = "正在把模型复制到应用私有目录" +
+-                            if (copyProgress != null) {
+-                                "（${(copyProgress * 100).toInt()}%）"
++                            if (copied != null) {
++                                "（${(copied * 100).toInt()}%）"
+                             } else "",
+                         fontSize = 12.5.sp,
+                         fontWeight = FontWeight.Medium,
+@@ -718,7 +774,7 @@ private fun BenchmarkSection(
+                     )
+                     Spacer(Modifier.height(8.dp))
+                     LinearProgressIndicator(
+-                        progress = copyProgress ?: 0f,
++                        progress = copied ?: 0f,
+                         modifier = Modifier
+                             .fillMaxWidth()
+                             .height(6.dp)
+@@ -850,7 +906,7 @@ private fun BenchmarkSection(
+             Spacer(Modifier.height(12.dp))
+             Button(
+                 onClick = onRun,
+-                enabled = ready && !running,
++                enabled = ready && !running && !blocked,
+                 modifier = Modifier
+                     .fillMaxWidth()
+                     .height(44.dp),
+@@ -860,6 +916,7 @@ private fun BenchmarkSection(
+                 Text(
+                     text = when {
+                         running -> "跑分进行中…"
++                        blocked -> "等待长序列测试结束"
+                         bench != null -> "重新跑分"
+                         else -> "运行真机跑分"
+                     },
+@@ -877,6 +934,7 @@ private fun LongRunSection(
+     modelPath: String?,
+     copying: Boolean,
+     running: Boolean,
++    blocked: Boolean,
+     result: LongRunResult?,
+     error: String?,
+     onRun: () -> Unit
+@@ -1001,7 +1059,7 @@ private fun LongRunSection(
+             Spacer(Modifier.height(12.dp))
+             Button(
+                 onClick = onRun,
+-                enabled = ready && !running,
++                enabled = ready && !running && !blocked,
+                 modifier = Modifier
+                     .fillMaxWidth()
+                     .height(44.dp),
+@@ -1011,6 +1069,7 @@ private fun LongRunSection(
+                 Text(
+                     text = when {
+                         running -> "长序列测试中…"
++                        blocked -> "等待真机跑分结束"
+                         result != null -> "重新运行长序列测试"
+                         else -> "运行长序列测试"
+                     },
+@@ -1058,8 +1117,10 @@ private fun HistorySection(history: List<BenchmarkRecord>) {
+                                 text = buildString {
+                                     append("${record.quant} · ${record.threads} 线程")
+                                     if (record.longTgTokPerSec != null) {
++                                        // 长序列记录必须显示长跑的 TG，不能回落到短跑分速度。
+                                         append(" · 长序列 ")
+-                                        append(Format.decimal(record.tgTokPerSec, 1))
++                                        append(Format.decimal(record.displayTg, 1))
++                                        append(" tok/s")
+                                         record.ctxSize?.let { append("（$it 上下文）") }
+                                     }
+                                     append(" · 首 token ")
+diff --git a/app/src/main/java/com/devicefit/app/ModelStore.kt b/app/src/main/java/com/devicefit/app/ModelStore.kt
+new file mode 100644
+index 0000000..b0ebf97
+--- /dev/null
++++ b/app/src/main/java/com/devicefit/app/ModelStore.kt
+@@ -0,0 +1,90 @@
++package com.devicefit.app
++
++import android.content.Context
++import org.json.JSONObject
++import java.io.File
++
++/**
++ * 模型缓存目录的唯一入口，负责三件事：
++ * 1. 记录「当前活动模型」，让应用重启后不必重新复制几百 MB；
++ * 2. 启动时清理残留的 `.part` 与无主模型文件（孤儿）；
++ * 3. 统计缓存占用，并提供删除能力。
++ *
++ * 目录内只保留一个活动模型，与「只存一份、避免占满存储」的策略一致。
++ */
++object ModelStore {
++
++    private const val PREFS = "devicefit_model"
++    private const val KEY_ACTIVE = "active"
++    private const val PART_SUFFIX = ".part"
++
++    data class Stored(
++        val path: String,
++        val fileName: String,
++        val fileSizeBytes: Long
++    )
++
++    fun dir(context: Context): File = File(context.filesDir, "models")
++
++    fun save(context: Context, stored: Stored) {
++        val json = JSONObject()
++            .put("path", stored.path)
++            .put("name", stored.fileName)
++            .put("size", stored.fileSizeBytes)
++        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
++            .edit()
++            .putString(KEY_ACTIVE, json.toString())
++            .apply()
++    }
++
++    fun load(context: Context): Stored? {
++        val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
++            .getString(KEY_ACTIVE, null) ?: return null
++        return runCatching {
++            val json = JSONObject(raw)
++            Stored(
++                path = json.optString("path"),
++                fileName = json.optString("name"),
++                fileSizeBytes = json.optLong("size")
++            )
++        }.getOrNull()?.takeIf { it.path.isNotBlank() }
++    }
++
++    fun clear(context: Context) {
++        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
++            .edit()
++            .remove(KEY_ACTIVE)
++            .apply()
++    }
++
++    /**
++     * 删除残留的 `.part` 与非活动模型文件，返回释放的字节数。
++     * [activePath] 为 null 表示没有活动模型，此时目录内所有文件都算孤儿。
++     */
++    fun cleanup(context: Context, activePath: String?): Long {
++        val files = dir(context).listFiles() ?: return 0L
++        var freed = 0L
++        files.forEach { file ->
++            if (!file.isFile) return@forEach
++            val orphan = file.name.endsWith(PART_SUFFIX) ||
++                activePath == null ||
++                file.absolutePath != activePath
++            if (orphan) {
++                val length = file.length()
++                if (file.delete()) freed += length
++            }
++        }
++        return freed
++    }
++
++    fun usageBytes(context: Context): Long =
++        dir(context).listFiles()?.sumOf { if (it.isFile) it.length() else 0L } ?: 0L
++
++    /** 只删除缓存目录内的文件，路径来自持久化记录，仍做一次父目录校验。 */
++    fun delete(context: Context, path: String?): Boolean {
++        if (path.isNullOrBlank()) return false
++        val file = File(path)
++        if (file.parentFile?.absolutePath != dir(context).absolutePath) return false
++        return file.delete()
++    }
++}
+diff --git a/app/src/main/java/com/devicefit/app/RecommendationEngine.kt b/app/src/main/java/com/devicefit/app/RecommendationEngine.kt
+index 634beaf..99eefb6 100644
+--- a/app/src/main/java/com/devicefit/app/RecommendationEngine.kt
++++ b/app/src/main/java/com/devicefit/app/RecommendationEngine.kt
+@@ -285,12 +285,32 @@ object RecommendationEngine {
+             weightsGb, model.fileSizeBytes / 1073741824.0
+         )
+ 
+-        val quantReason = String.format(
+-            Locale.US,
+-            "文件量化类型为 %s，权重 %.2f GB，占当前可用内存 %.0f%%。换 Q8 权重约翻倍，当前余量不足以支撑。",
+-            model.quantLabel, weightsGb,
+-            if (profile.availableRamBytes > 0) weightsGb / availGb * 100 else 0.0
+-        )
++        val usedPercent = if (profile.availableRamBytes > 0) {
++            weightsGb / availGb * 100
++        } else {
++            0.0
++        }
++        val q8WeightGb = weightsGb * 2
++        val q8Budget = profile.availableRamBytes * KV_BUDGET_RATIO -
++            model.weightBytes * 2 - RUNTIME_RESERVE_BYTES
++        val quantReason = when {
++            // 文件本身就是 Q8/F16 这类高精度档：瓶颈在内存而不是精度，不能再建议「换 Q8」。
++            isHighPrecisionQuant(model.quantLabel) -> String.format(
++                Locale.US,
++                "文件本身已是 %s，权重 %.2f GB，占当前可用内存 %.0f%%。若想换速度，可降到 Q4 级别：权重约减半、内存余量更宽裕，代价是精度下降。",
++                model.quantLabel, weightsGb, usedPercent
++            )
++            q8Budget > 0.0 -> String.format(
++                Locale.US,
++                "文件为 %s，权重 %.2f GB，占当前可用内存 %.0f%%。当前余量仍容得下 Q8（权重约翻倍至 %.1f GB），想要更高精度可以换 Q8；追求速度则维持现状。",
++                model.quantLabel, weightsGb, usedPercent, q8WeightGb
++            )
++            else -> String.format(
++                Locale.US,
++                "文件为 %s，权重 %.2f GB，占当前可用内存 %.0f%%。换 Q8 权重约翻倍至 %.1f GB，当前余量不足以支撑，因此建议维持低比特量化。",
++                model.quantLabel, weightsGb, usedPercent, q8WeightGb
++            )
++        }
+ 
+         val threadReason = if (profile.cpuMaxFreqMhz > 0) {
+             String.format(
+@@ -373,6 +393,21 @@ object RecommendationEngine {
+         )
+     }
+ 
++    /**
++     * Q8 / F16 / BF16 / F32 这类高精度文件的瓶颈是内存而非精度，
++     * 文案里不应再出现「换 Q8 会翻倍」这种方向相反的提示。
++     */
++    private fun isHighPrecisionQuant(label: String): Boolean {
++        val normalized = label.uppercase(Locale.US)
++        return normalized.startsWith("Q8") ||
++            normalized.startsWith("F16") ||
++            normalized.startsWith("BF16") ||
++            normalized.startsWith("F32") ||
++            normalized.startsWith("F64") ||
++            normalized == "I16" ||
++            normalized == "I32"
++    }
++
+     /**
+      * 用本机历史跑分回填「风险与瓶颈」：同一模型有实测记录时，
+      * 把估算性的通用提示替换成本机实测速度与针对性建议。
+diff --git a/app/src/main/java/com/devicefit/app/ReportExporter.kt b/app/src/main/java/com/devicefit/app/ReportExporter.kt
+index 48dd2d9..c256322 100644
+--- a/app/src/main/java/com/devicefit/app/ReportExporter.kt
++++ b/app/src/main/java/com/devicefit/app/ReportExporter.kt
+@@ -53,7 +53,7 @@ object ReportExporter {
+         sheet.text("DF", PAD + 46f, 112f, 38f, Color.WHITE, bold = true, center = true)
+         sheet.text("DeviceFit", PAD + 116f, 96f, 42f, INK, bold = true)
+         sheet.text("端侧大模型设备体检", PAD + 116f, 134f, 25f, MUTED)
+-        sheet.text("v0.8", WIDTH - PAD.toFloat(), 96f, 25f, MUTED, alignRight = true)
++        sheet.text("v${BuildConfig.VERSION_NAME}", WIDTH - PAD.toFloat(), 96f, 25f, MUTED, alignRight = true)
+ 
+         sheet.y = 190f
+         sheet.text(
+@@ -188,7 +188,7 @@ object ReportExporter {
+ 
+         sheet.y += 8f
+         sheet.text(
+-            "由 DeviceFit v0.8 在本机生成 · 无网络、无上传",
++            "由 DeviceFit v${BuildConfig.VERSION_NAME} 在本机生成 · 无网络、无上传",
+             WIDTH / 2f, sheet.y, 22f, MUTED, center = true
+         )
+         sheet.y += 40f
+diff --git a/app/src/test/java/com/devicefit/app/BenchmarkRecordTest.kt b/app/src/test/java/com/devicefit/app/BenchmarkRecordTest.kt
+new file mode 100644
+index 0000000..463e9d6
+--- /dev/null
++++ b/app/src/test/java/com/devicefit/app/BenchmarkRecordTest.kt
+@@ -0,0 +1,43 @@
++package com.devicefit.app
++
++import org.junit.Assert.assertEquals
++import org.junit.Test
++
++/**
++ * 长序列记录必须用长跑的 TG 展示，不能回落到短跑分速度。
++ * v0.8 的历史列表把两路速度混用，这一行会自相矛盾。
++ */
++class BenchmarkRecordTest {
++
++    @Test
++    fun longRunRecordPrefersLongRunThroughput() {
++        val record = BenchmarkRecord(
++            timestamp = 1L,
++            device = "Test Device",
++            modelLabel = "m.gguf",
++            quant = "Q4_K_M",
++            threads = 4,
++            tgTokPerSec = 21.5,
++            ppTokPerSec = 80.0,
++            ttftMs = 300.0,
++            longTgTokPerSec = 7.5,
++            ctxSize = 2048
++        )
++        assertEquals(7.5, record.displayTg, 1e-9)
++    }
++
++    @Test
++    fun shortRunRecordFallsBackToShortThroughput() {
++        val record = BenchmarkRecord(
++            timestamp = 2L,
++            device = "Test Device",
++            modelLabel = "m.gguf",
++            quant = "Q4_K_M",
++            threads = 4,
++            tgTokPerSec = 21.5,
++            ppTokPerSec = 80.0,
++            ttftMs = 300.0
++        )
++        assertEquals(21.5, record.displayTg, 1e-9)
++    }
++}
+diff --git a/app/src/test/java/com/devicefit/app/RecommendationEngineTest.kt b/app/src/test/java/com/devicefit/app/RecommendationEngineTest.kt
+new file mode 100644
+index 0000000..8fbe030
+--- /dev/null
++++ b/app/src/test/java/com/devicefit/app/RecommendationEngineTest.kt
+@@ -0,0 +1,128 @@
++package com.devicefit.app
++
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertFalse
++import org.junit.Assert.assertTrue
++import org.junit.Test
++
++/**
++ * 建议引擎是纯 Kotlin 逻辑，可以脱离 Android 直接跑单测。
++ * 这里锁住 v0.8 的量化文案缺陷：Q8 / F16 这类高精度文件不应再被建议「换 Q8」。
++ */
++class RecommendationEngineTest {
++
++    private val gb = 1024L * 1024 * 1024
++
++    private fun profile(availableBytes: Long, totalBytes: Long = 8 * gb) = DeviceProfile(
++        manufacturer = "Test",
++        model = "Device",
++        device = "test",
++        soc = "test-soc",
++        hardware = "test-hw",
++        board = "test-board",
++        androidRelease = "14",
++        sdkInt = 34,
++        abis = listOf("arm64-v8a"),
++        is64Bit = true,
++        totalRamBytes = totalBytes,
++        availableRamBytes = availableBytes,
++        isLowRamDevice = false,
++        cpuCores = 8,
++        cpuPhysicalCores = 8,
++        cpuMaxFreqMhz = 2400,
++        cpuClusterLabel = "8×2.40 GHz",
++        cpuHardware = "test-hw",
++        performanceCores = 4,
++        gpu = GpuInfo("Test GPU", "Test", "3.2", true, "1.1", 1),
++        storageTotalBytes = 64 * gb,
++        storageAvailableBytes = 20 * gb,
++        checkedAt = 0L
++    )
++
++    private fun benchmark(gflops: Double) = CpuBenchmarkResult(
++        threads = 4,
++        iterationsPerThread = 1_000_000,
++        elapsedMs = 1000,
++        gflops = gflops,
++        singleGflops = gflops / 3.0,
++        scaling = 3.0,
++        tier = CpuTier.fromGflops(gflops)
++    )
++
++    private fun model(quant: String, weightBytes: Long) = GgufModelInfo(
++        fileName = "test-model.gguf",
++        fileSizeBytes = weightBytes,
++        architecture = "llama",
++        modelName = "test-model",
++        quantLabel = quant,
++        parameterCount = 1_500_000_000L,
++        weightBytes = weightBytes,
++        blockCount = 28,
++        embeddingLength = 2048,
++        headCount = 16,
++        headCountKv = 8,
++        trainedContext = 4096,
++        contextFromFile = true,
++        hasTensorStats = true
++    )
++
++    private fun Recommendation.quantReason(): String =
++        items.first { it.title == "量化档位" }.reason
++
++    @Test
++    fun q8ModelIsNotAdvisedToSwitchToQ8() {
++        val recommendation = RecommendationEngine.evaluateForModel(
++            profile(availableBytes = 6 * gb),
++            benchmark(3.0),
++            model("Q8_0", 1_700_000_000L)
++        )
++        val reason = recommendation.quantReason()
++        assertFalse("Q8 文件不应再提示「换 Q8」：$reason", reason.contains("换 Q8"))
++        assertTrue("应改为降 Q4 的方向：$reason", reason.contains("Q4"))
++    }
++
++    @Test
++    fun f16ModelIsTreatedAsHighPrecision() {
++        val recommendation = RecommendationEngine.evaluateForModel(
++            profile(availableBytes = 8 * gb),
++            benchmark(3.0),
++            model("F16", 3_000_000_000L)
++        )
++        val reason = recommendation.quantReason()
++        assertFalse("F16 文件不应再提示「换 Q8」：$reason", reason.contains("换 Q8"))
++        assertTrue("应改为降 Q4 的方向：$reason", reason.contains("Q4"))
++    }
++
++    @Test
++    fun lowBitModelOnTightMemoryKeepsLowBitAdvice() {
++        val recommendation = RecommendationEngine.evaluateForModel(
++            profile(availableBytes = 3 * gb),
++            benchmark(3.0),
++            model("Q4_K_M", 2_000_000_000L)
++        )
++        val reason = recommendation.quantReason()
++        assertTrue("内存不足时应明确说明撑不住 Q8：$reason", reason.contains("不足以支撑"))
++    }
++
++    @Test
++    fun lowBitModelOnLargeMemorySuggestsUpgradingToQ8() {
++        val recommendation = RecommendationEngine.evaluateForModel(
++            profile(availableBytes = 16 * gb, totalBytes = 24 * gb),
++            benchmark(6.0),
++            model("Q4_K_M", 400_000_000L)
++        )
++        val reason = recommendation.quantReason()
++        assertTrue("内存充裕时应给出换 Q8 的正向建议：$reason", reason.contains("容得下 Q8"))
++        assertFalse("内存充裕时不应说「不足以支撑」：$reason", reason.contains("不足以支撑"))
++    }
++
++    @Test
++    fun oversizedModelIsNotRecommended() {
++        val recommendation = RecommendationEngine.evaluateForModel(
++            profile(availableBytes = 4 * gb),
++            benchmark(3.0),
++            model("Q4_K_M", 8_000_000_000L)
++        )
++        assertEquals(Verdict.NOT_RECOMMENDED, recommendation.verdict)
++    }
++}
