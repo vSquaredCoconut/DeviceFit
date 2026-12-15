@@ -53,6 +53,8 @@ android {
 
     buildFeatures {
         compose = true
+        // 版本号唯一来源：UI 与长图统一读 BuildConfig.VERSION_NAME，不再手写 v0.x
+        buildConfig = true
     }
 
     composeOptions {

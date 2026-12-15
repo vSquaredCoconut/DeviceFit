@@ -285,12 +285,32 @@ object RecommendationEngine {
             weightsGb, model.fileSizeBytes / 1073741824.0
         )
 
-        val quantReason = String.format(
-            Locale.US,
-            "文件量化类型为 %s，权重 %.2f GB，占当前可用内存 %.0f%%。换 Q8 权重约翻倍，当前余量不足以支撑。",
-            model.quantLabel, weightsGb,
-            if (profile.availableRamBytes > 0) weightsGb / availGb * 100 else 0.0
-        )
+        val usedPercent = if (profile.availableRamBytes > 0) {
+            weightsGb / availGb * 100
+        } else {
+            0.0
+        }
+        val q8WeightGb = weightsGb * 2
+        val q8Budget = profile.availableRamBytes * KV_BUDGET_RATIO -
+            model.weightBytes * 2 - RUNTIME_RESERVE_BYTES
+        val quantReason = when {
+            // 文件本身就是 Q8/F16 这类高精度档：瓶颈在内存而不是精度，不能再建议「换 Q8」。
+            isHighPrecisionQuant(model.quantLabel) -> String.format(
+                Locale.US,
+                "文件本身已是 %s，权重 %.2f GB，占当前可用内存 %.0f%%。若想换速度，可降到 Q4 级别：权重约减半、内存余量更宽裕，代价是精度下降。",
+                model.quantLabel, weightsGb, usedPercent
+            )
+            q8Budget > 0.0 -> String.format(
+                Locale.US,
+                "文件为 %s，权重 %.2f GB，占当前可用内存 %.0f%%。当前余量仍容得下 Q8（权重约翻倍至 %.1f GB），想要更高精度可以换 Q8；追求速度则维持现状。",
+                model.quantLabel, weightsGb, usedPercent, q8WeightGb
+            )
+            else -> String.format(
+                Locale.US,
+                "文件为 %s，权重 %.2f GB，占当前可用内存 %.0f%%。换 Q8 权重约翻倍至 %.1f GB，当前余量不足以支撑，因此建议维持低比特量化。",
+                model.quantLabel, weightsGb, usedPercent, q8WeightGb
+            )
+        }
 
         val threadReason = if (profile.cpuMaxFreqMhz > 0) {
             String.format(
@@ -371,6 +391,21 @@ object RecommendationEngine {
             ),
             bottlenecks = bottlenecks
         )
+    }
+
+    /**
+     * Q8 / F16 / BF16 / F32 这类高精度文件的瓶颈是内存而非精度，
+     * 文案里不应再出现「换 Q8 会翻倍」这种方向相反的提示。
+     */
+    private fun isHighPrecisionQuant(label: String): Boolean {
+        val normalized = label.uppercase(Locale.US)
+        return normalized.startsWith("Q8") ||
+            normalized.startsWith("F16") ||
+            normalized.startsWith("BF16") ||
+            normalized.startsWith("F32") ||
+            normalized.startsWith("F64") ||
+            normalized == "I16" ||
+            normalized == "I32"
     }
 
     /**

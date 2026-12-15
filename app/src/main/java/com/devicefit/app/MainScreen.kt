@@ -28,6 +28,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,6 +55,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -82,8 +84,9 @@ fun DeviceFitApp(viewModel: DeviceFitViewModel = viewModel()) {
                     model = state.model,
                     modelError = state.modelError,
                     modelPath = state.modelPath,
+                    cacheBytes = viewModel.cacheBytes,
                     copying = state.copying,
-                    copyProgress = state.copyProgress,
+                    copyProgress = viewModel.copyProgress,
                     benchRunning = state.benchRunning,
                     bench = state.bench,
                     benchError = state.benchError,
@@ -93,6 +96,7 @@ fun DeviceFitApp(viewModel: DeviceFitViewModel = viewModel()) {
                     history = state.history,
                     onRerun = viewModel::runCheck,
                     onPickModel = { modelPicker.launch(arrayOf("*/*")) },
+                    onRemoveModel = viewModel::removeModel,
                     onRunBenchmark = viewModel::runBenchmark,
                     onRunLongBenchmark = viewModel::runLongBenchmark
                 )
@@ -185,8 +189,9 @@ private fun ResultScreen(
     model: GgufModelInfo?,
     modelError: String?,
     modelPath: String?,
+    cacheBytes: StateFlow<Long>,
     copying: Boolean,
-    copyProgress: Float?,
+    copyProgress: StateFlow<Float?>,
     benchRunning: Boolean,
     bench: LlamaBenchResult?,
     benchError: String?,
@@ -196,6 +201,7 @@ private fun ResultScreen(
     history: List<BenchmarkRecord>,
     onRerun: () -> Unit,
     onPickModel: () -> Unit,
+    onRemoveModel: () -> Unit,
     onRunBenchmark: () -> Unit,
     onRunLongBenchmark: () -> Unit
 ) {
@@ -324,7 +330,15 @@ private fun ResultScreen(
         }
 
         SectionTitle("模型文件（可选）")
-        ModelSection(profile, model, modelError, onPickModel)
+        ModelSection(
+            profile = profile,
+            model = model,
+            modelError = modelError,
+            cacheBytes = cacheBytes,
+            removeEnabled = modelPath != null && !copying && !benchRunning && !longRunning,
+            onPick = onPickModel,
+            onRemove = onRemoveModel
+        )
 
         SectionTitle("真机跑分 · llama.cpp")
         BenchmarkSection(
@@ -333,6 +347,7 @@ private fun ResultScreen(
             copying = copying,
             copyProgress = copyProgress,
             running = benchRunning,
+            blocked = longRunning,
             bench = bench,
             error = benchError,
             onRun = onRunBenchmark
@@ -344,6 +359,7 @@ private fun ResultScreen(
             modelPath = modelPath,
             copying = copying,
             running = longRunning,
+            blocked = benchRunning,
             result = longRun,
             error = longError,
             onRun = onRunLongBenchmark
@@ -449,7 +465,7 @@ private fun ResultScreen(
         }
         Spacer(Modifier.height(10.dp))
         Text(
-            text = "DeviceFit v0.8 · llama.cpp CPU · 无危险权限",
+            text = "DeviceFit v${BuildConfig.VERSION_NAME} · llama.cpp CPU · 无危险权限",
             modifier = Modifier.fillMaxWidth(),
             fontSize = 10.5.sp,
             color = Muted,
@@ -470,7 +486,7 @@ private fun Header(profile: DeviceProfile) {
             Text("DeviceFit", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
             Text("端侧大模型设备体检", fontSize = 11.sp, color = Muted)
         }
-        Text("v0.8", fontSize = 11.sp, color = Muted)
+        Text("v${BuildConfig.VERSION_NAME}", fontSize = 11.sp, color = Muted)
     }
     Spacer(Modifier.height(14.dp))
     Text(
@@ -583,8 +599,13 @@ private fun ModelSection(
     profile: DeviceProfile,
     model: GgufModelInfo?,
     modelError: String?,
-    onPick: () -> Unit
+    cacheBytes: StateFlow<Long>,
+    removeEnabled: Boolean,
+    onPick: () -> Unit,
+    onRemove: () -> Unit
 ) {
+    // 只在模型卡片内订阅缓存占用，进度/占用变化不会带着整页重组。
+    val cache by cacheBytes.collectAsState()
     if (model == null) {
         Panel {
             Column(modifier = Modifier.padding(vertical = 12.dp)) {
@@ -679,15 +700,47 @@ private fun ModelSection(
         }
     }
     Spacer(Modifier.height(10.dp))
-    Button(
-        onClick = onPick,
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(40.dp),
-        shape = RoundedCornerShape(12.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF1F5F4), contentColor = Teal)
-    ) {
-        Text("换一个模型文件", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+    Row(modifier = Modifier.fillMaxWidth()) {
+        Button(
+            onClick = onPick,
+            modifier = Modifier
+                .weight(1f)
+                .height(40.dp),
+            shape = RoundedCornerShape(12.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF1F5F4), contentColor = Teal)
+        ) {
+            Text("换一个模型", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+        }
+        Spacer(Modifier.width(8.dp))
+        Button(
+            onClick = onRemove,
+            enabled = removeEnabled,
+            modifier = Modifier
+                .weight(1f)
+                .height(40.dp),
+            shape = RoundedCornerShape(12.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = Color(0xFFFDECEC),
+                contentColor = Color(0xFFB91C1C),
+                disabledContainerColor = Line,
+                disabledContentColor = Muted
+            )
+        ) {
+            Text(
+                text = if (cache > 0) "移除 · ${Format.bytes(cache)}" else "移除模型",
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+    }
+    if (cache > 0) {
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = "缓存占用 ${Format.bytes(cache)}：只保存当前模型，重启时自动清理残留分片与孤儿文件。",
+            fontSize = 10.5.sp,
+            lineHeight = 15.sp,
+            color = Muted
+        )
     }
 }
 
@@ -696,21 +749,24 @@ private fun BenchmarkSection(
     model: GgufModelInfo?,
     modelPath: String?,
     copying: Boolean,
-    copyProgress: Float?,
+    copyProgress: StateFlow<Float?>,
     running: Boolean,
+    blocked: Boolean,
     bench: LlamaBenchResult?,
     error: String?,
     onRun: () -> Unit
 ) {
+    val progress by copyProgress.collectAsState()
     val ready = model != null && modelPath != null && !copying
     Panel {
         Column(modifier = Modifier.padding(vertical = 10.dp)) {
             when {
                 copying -> {
+                    val copied = progress
                     Text(
                         text = "正在把模型复制到应用私有目录" +
-                            if (copyProgress != null) {
-                                "（${(copyProgress * 100).toInt()}%）"
+                            if (copied != null) {
+                                "（${(copied * 100).toInt()}%）"
                             } else "",
                         fontSize = 12.5.sp,
                         fontWeight = FontWeight.Medium,
@@ -718,7 +774,7 @@ private fun BenchmarkSection(
                     )
                     Spacer(Modifier.height(8.dp))
                     LinearProgressIndicator(
-                        progress = copyProgress ?: 0f,
+                        progress = copied ?: 0f,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(6.dp)
@@ -850,7 +906,7 @@ private fun BenchmarkSection(
             Spacer(Modifier.height(12.dp))
             Button(
                 onClick = onRun,
-                enabled = ready && !running,
+                enabled = ready && !running && !blocked,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(44.dp),
@@ -860,6 +916,7 @@ private fun BenchmarkSection(
                 Text(
                     text = when {
                         running -> "跑分进行中…"
+                        blocked -> "等待长序列测试结束"
                         bench != null -> "重新跑分"
                         else -> "运行真机跑分"
                     },
@@ -877,6 +934,7 @@ private fun LongRunSection(
     modelPath: String?,
     copying: Boolean,
     running: Boolean,
+    blocked: Boolean,
     result: LongRunResult?,
     error: String?,
     onRun: () -> Unit
@@ -1001,7 +1059,7 @@ private fun LongRunSection(
             Spacer(Modifier.height(12.dp))
             Button(
                 onClick = onRun,
-                enabled = ready && !running,
+                enabled = ready && !running && !blocked,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(44.dp),
@@ -1011,6 +1069,7 @@ private fun LongRunSection(
                 Text(
                     text = when {
                         running -> "长序列测试中…"
+                        blocked -> "等待真机跑分结束"
                         result != null -> "重新运行长序列测试"
                         else -> "运行长序列测试"
                     },
@@ -1058,8 +1117,10 @@ private fun HistorySection(history: List<BenchmarkRecord>) {
                                 text = buildString {
                                     append("${record.quant} · ${record.threads} 线程")
                                     if (record.longTgTokPerSec != null) {
+                                        // 长序列记录必须显示长跑的 TG，不能回落到短跑分速度。
                                         append(" · 长序列 ")
-                                        append(Format.decimal(record.tgTokPerSec, 1))
+                                        append(Format.decimal(record.displayTg, 1))
+                                        append(" tok/s")
                                         record.ctxSize?.let { append("（$it 上下文）") }
                                     }
                                     append(" · 首 token ")

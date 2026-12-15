@@ -10,12 +10,18 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
+import java.util.concurrent.Executors
 
 enum class Phase { INSPECTING, BENCHMARKING, ERROR, DONE }
 
@@ -28,7 +34,6 @@ data class UiState(
     val modelError: String? = null,
     val modelPath: String? = null,
     val copying: Boolean = false,
-    val copyProgress: Float? = null,
     val benchRunning: Boolean = false,
     val bench: LlamaBenchResult? = null,
     val benchError: String? = null,
@@ -46,13 +51,72 @@ class DeviceFitViewModel(application: Application) : AndroidViewModel(applicatio
     )
         private set
 
+    /**
+     * 复制进度单独放在 StateFlow 里：IO 线程只写这一个字段，
+     * 不再对整份 UiState 做 read-modify-write，避免与主线程的更新互相覆盖。
+     */
+    private val _copyProgress = MutableStateFlow<Float?>(null)
+    val copyProgress: StateFlow<Float?> = _copyProgress.asStateFlow()
+
+    /** 模型缓存占用，供结果页展示并提供删除入口。 */
+    private val _cacheBytes = MutableStateFlow(0L)
+    val cacheBytes: StateFlow<Long> = _cacheBytes.asStateFlow()
+
     private var checkJob: Job? = null
     private var modelJob: Job? = null
     private var benchJob: Job? = null
     private var longJob: Job? = null
 
     init {
-        runCheck()
+        bootstrap()
+    }
+
+    /**
+     * 启动时先校验持久化的活动模型（并把 `.part` 与孤儿文件一起清掉），再跑体检。
+     * 这样重启后不用重新复制几百 MB，也不会把上一次的缓存留成垃圾。
+     */
+    private fun bootstrap() {
+        viewModelScope.launch {
+            val restored = withContext(Dispatchers.IO) { restoreModel() }
+            if (restored != null) {
+                state = state.copy(model = restored.info, modelPath = restored.path)
+            }
+            refreshCacheBytes()
+            runCheck()
+        }
+    }
+
+    private data class RestoredModel(val info: GgufModelInfo, val path: String)
+
+    private fun restoreModel(): RestoredModel? {
+        val context = getApplication<Application>()
+        val stored = ModelStore.load(context)
+        // 没有活动记录时 activePath 传 null，目录里的文件全部按孤儿清理。
+        ModelStore.cleanup(context, stored?.path)
+        if (stored == null) return null
+        val file = File(stored.path)
+        if (!file.isFile || stored.fileSizeBytes <= 0L || file.length() != stored.fileSizeBytes) {
+            ModelStore.clear(context)
+            file.delete()
+            return null
+        }
+        return runCatching {
+            val info = file.inputStream().use { input ->
+                GgufParser.parse(input, file.length(), stored.fileName)
+            }
+            RestoredModel(info, file.absolutePath)
+        }.getOrElse {
+            // 头部损坏或格式不兼容：清掉记录与文件，回到「未选模型」。
+            ModelStore.clear(context)
+            file.delete()
+            null
+        }
+    }
+
+    private suspend fun refreshCacheBytes() {
+        _cacheBytes.value = withContext(Dispatchers.IO) {
+            ModelStore.usageBytes(getApplication())
+        }
     }
 
     fun runCheck() {
@@ -125,15 +189,16 @@ class DeviceFitViewModel(application: Application) : AndroidViewModel(applicatio
     fun loadModel(uri: Uri) {
         val profile = state.profile ?: return
         val benchmark = state.benchmark ?: return
+        if (state.benchRunning || state.longRunning) return
         modelJob?.cancel()
         benchJob?.cancel()
         longJob?.cancel()
         modelJob = viewModelScope.launch {
+            _copyProgress.value = null
             state = state.copy(
                 modelError = null,
                 modelPath = null,
                 copying = false,
-                copyProgress = null,
                 bench = null,
                 benchRunning = false,
                 benchError = null,
@@ -154,8 +219,22 @@ class DeviceFitViewModel(application: Application) : AndroidViewModel(applicatio
                     } ?: throw IOException("无法读取所选文件")
                 }
 
-                state = state.copy(model = info, copying = true, copyProgress = 0f)
-                val localPath = withContext(Dispatchers.IO) { copyToPrivateDir(resolver, uri, info) }
+                state = state.copy(model = info, copying = true)
+                _copyProgress.value = 0f
+                val localPath = withContext(Dispatchers.IO) {
+                    copyToPrivateDir(resolver, uri, info).also { path ->
+                        ModelStore.save(
+                            getApplication(),
+                            ModelStore.Stored(
+                                path = path,
+                                fileName = info.fileName,
+                                fileSizeBytes = File(path).length()
+                            )
+                        )
+                    }
+                }
+                refreshCacheBytes()
+                _copyProgress.value = null
 
                 val currentProfile = state.profile ?: profile
                 val currentBenchmark = state.benchmark ?: benchmark
@@ -163,7 +242,6 @@ class DeviceFitViewModel(application: Application) : AndroidViewModel(applicatio
                     model = info,
                     modelPath = localPath,
                     copying = false,
-                    copyProgress = null,
                     modelError = null,
                     recommendation = RecommendationEngine.withMeasured(
                         RecommendationEngine.evaluateForModel(
@@ -176,12 +254,49 @@ class DeviceFitViewModel(application: Application) : AndroidViewModel(applicatio
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Throwable) {
+                _copyProgress.value = null
                 state = state.copy(
                     copying = false,
-                    copyProgress = null,
                     modelError = error.message ?: error.javaClass.simpleName
                 )
             }
+        }
+    }
+
+    /**
+     * 删除当前模型，释放缓存目录占用，并把建议回落到「档位估算」。
+     * 跑分或复制进行中直接忽略，避免删掉 native 正在 mmap 的文件。
+     */
+    fun removeModel() {
+        if (state.copying || state.benchRunning || state.longRunning) return
+        val path = state.modelPath ?: return
+        val profile = state.profile
+        val benchmark = state.benchmark
+        modelJob?.cancel()
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                ModelStore.delete(getApplication(), path)
+                ModelStore.clear(getApplication())
+            }
+            _copyProgress.value = null
+            _cacheBytes.value = 0L
+            state = state.copy(
+                model = null,
+                modelPath = null,
+                copying = false,
+                modelError = null,
+                bench = null,
+                benchError = null,
+                longRun = null,
+                longError = null,
+                benchRunning = false,
+                longRunning = false,
+                recommendation = if (profile != null && benchmark != null) {
+                    RecommendationEngine.evaluate(profile, benchmark)
+                } else {
+                    state.recommendation
+                }
+            )
         }
     }
 
@@ -189,14 +304,15 @@ class DeviceFitViewModel(application: Application) : AndroidViewModel(applicatio
         val profile = state.profile ?: return
         val model = state.model ?: return
         val path = state.modelPath ?: return
-        if (state.benchRunning) return
+        // 两个 native 入口互斥：同一时刻只允许一路跑分，否则会各加载一份模型并交叉释放 backend。
+        if (state.benchRunning || state.longRunning) return
         benchJob?.cancel()
         benchJob = viewModelScope.launch {
             state = state.copy(benchRunning = true, benchError = null)
             try {
                 val baseline = withContext(Dispatchers.IO) { SystemProbe.sample() }
                 val threads = RecommendationEngine.threadsFor(profile, model)
-                val raw = withContext(Dispatchers.Default) {
+                val raw = withContext(nativeDispatcher) {
                     LlamaBenchmark.run(path, threads)
                 }
                 val peak = withContext(Dispatchers.IO) { SystemProbe.sample() }
@@ -249,14 +365,15 @@ class DeviceFitViewModel(application: Application) : AndroidViewModel(applicatio
         val profile = state.profile ?: return
         val model = state.model ?: return
         val path = state.modelPath ?: return
-        if (state.longRunning) return
+        // 与短跑分互斥：长序列同样要 init/free backend，两路并发会交叉释放。
+        if (state.longRunning || state.benchRunning) return
         longJob?.cancel()
         longJob = viewModelScope.launch {
             state = state.copy(longRunning = true, longError = null)
             try {
                 val baseline = withContext(Dispatchers.IO) { SystemProbe.sample() }
                 val threads = RecommendationEngine.threadsFor(profile, model)
-                val raw = withContext(Dispatchers.Default) {
+                val raw = withContext(nativeDispatcher) {
                     LlamaBenchmark.runLong(path, threads)
                 }
                 val peak = withContext(Dispatchers.IO) { SystemProbe.sample() }
@@ -321,7 +438,7 @@ class DeviceFitViewModel(application: Application) : AndroidViewModel(applicatio
             return target.absolutePath
         }
 
-        // 只保留当前模型，避免多份 400 MB 文件占满存储。
+        // 只保留当前模型，避免多份 400 MB 文件占满存储；.part 由 ModelStore 在启动时统一清理。
         dir.listFiles()?.forEach { file ->
             if (file.name != target.name && !file.name.endsWith(".part")) {
                 file.delete()
@@ -343,7 +460,8 @@ class DeviceFitViewModel(application: Application) : AndroidViewModel(applicatio
                         val percent = (copied * 100 / info.fileSizeBytes).toInt()
                         if (percent != lastPercent) {
                             lastPercent = percent
-                            state = state.copy(copyProgress = percent / 100f)
+                            // 只写这个线程安全的单字段，不再读改写整份 UiState。
+                            _copyProgress.value = percent / 100f
                         }
                     }
                 }
@@ -380,5 +498,17 @@ class DeviceFitViewModel(application: Application) : AndroidViewModel(applicatio
             if (index >= 0) return cursor.getLong(index)
         }
         return 0L
+    }
+
+    private companion object {
+        /**
+         * 所有 native 跑分都在这条单线程上串行执行。两个入口共用同一个线程，
+         * 因此 llama_backend_init / llama_backend_free 不可能交叉，从结构上排除 use-after-free；
+         * 同时也不占用 Dispatchers.Default，避免和 Compose 测量抢线程。
+         */
+        val nativeDispatcher: CoroutineDispatcher =
+            Executors.newSingleThreadExecutor { runnable ->
+                Thread(runnable, "devicefit-native")
+            }.asCoroutineDispatcher()
     }
 }
